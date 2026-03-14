@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, ShoppingCart, Package, Warehouse, Truck, Users2, UserCircle,
-  Receipt, RotateCcw, PackageOpen, Layers, History, Percent, Monitor,
+  Receipt, RotateCcw, PackageOpen, Percent,
   BarChart3, UsersRound, Settings,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
@@ -16,16 +16,13 @@ const navItems = [
   { title: "POS / Checkout", url: "/pos", icon: ShoppingCart },
   { title: "Products", url: "/products", icon: Package },
   { title: "Inventory", url: "/inventory", icon: Warehouse },
-  { title: "Purchases", url: "/purchases", icon: Truck },
+  { title: "Purchases / Restocking", url: "/purchases", icon: Truck },
   { title: "Suppliers", url: "/suppliers", icon: Users2 },
   { title: "Customers", url: "/customers", icon: UserCircle },
   { title: "Sales", url: "/sales", icon: Receipt },
   { title: "Returns & Refunds", url: "/returns", icon: RotateCcw },
-  { title: "Bundles", url: "/bundles", icon: PackageOpen },
-  { title: "Variants", url: "/variants", icon: Layers },
-  { title: "Price History", url: "/price-history", icon: History },
+  { title: "Bundles / Book Sets", url: "/bundles", icon: PackageOpen },
   { title: "Discounts", url: "/discounts", icon: Percent },
-  { title: "Terminals", url: "/terminals", icon: Monitor },
   { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Employees", url: "/employees", icon: UsersRound },
   { title: "Settings", url: "/settings", icon: Settings },
