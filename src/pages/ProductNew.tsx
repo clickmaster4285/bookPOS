@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Upload } from "lucide-react";
+import { ArrowLeft, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -9,21 +9,15 @@ import { Label } from "@/components/ui/label";
 import FormField from "@/components/FormField";
 import FormSection from "@/components/FormSection";
 import { toast } from "@/hooks/use-toast";
+import { addToStorage, generateId, STORAGE_KEYS } from "@/lib/storage";
+import type { Product } from "@/lib/seedData";
 
 const categories = [
-  { label: "Books", value: "books" },
-  { label: "Notebooks", value: "notebooks" },
-  { label: "Pens", value: "pens" },
-  { label: "Art Supplies", value: "art-supplies" },
-  { label: "Accessories", value: "accessories" },
-];
-
-const suppliers = [
-  { label: "Penguin Books", value: "penguin" },
-  { label: "Moleskine SPA", value: "moleskine" },
-  { label: "Pilot Corp", value: "pilot" },
-  { label: "Newell Brands", value: "newell" },
-  { label: "Bloomsbury", value: "bloomsbury" },
+  { label: "Books", value: "Books" },
+  { label: "Notebooks", value: "Notebooks" },
+  { label: "Pens", value: "Pens" },
+  { label: "Art Supplies", value: "Art Supplies" },
+  { label: "Accessories", value: "Accessories" },
 ];
 
 const genres = [
@@ -47,7 +41,7 @@ const ProductNew = () => {
   const navigate = useNavigate();
   const [isBook, setIsBook] = useState(true);
   const [form, setForm] = useState({
-    name: "", category: "books", description: "", barcode: "",
+    name: "", category: "Books", description: "", barcode: "",
     buyPrice: "", sellPrice: "", tax: "",
     stock: "", minStock: "", supplier: "", shelfLocation: "",
     author: "", publisher: "", isbn: "", edition: "", genre: "", language: "en",
@@ -60,6 +54,38 @@ const ProductNew = () => {
       toast({ title: "Validation Error", description: "Product name is required.", variant: "destructive" });
       return;
     }
+    const stock = parseInt(form.stock) || 0;
+    const minLevel = parseInt(form.minStock) || 5;
+    let status = "Active";
+    if (stock === 0) status = "Out of Stock";
+    else if (stock <= minLevel) status = "Low Stock";
+
+    const product: Product = {
+      id: generateId(),
+      name: form.name,
+      category: form.category,
+      stock,
+      minLevel,
+      buyPrice: parseFloat(form.buyPrice) || 0,
+      sellPrice: parseFloat(form.sellPrice) || 0,
+      supplier: form.supplier,
+      status,
+      image: null,
+      barcode: form.barcode,
+      description: form.description,
+      tax: parseFloat(form.tax) || 0,
+      shelfLocation: form.shelfLocation,
+      author: isBook ? form.author : undefined,
+      publisher: isBook ? form.publisher : undefined,
+      isbn: isBook ? form.isbn : undefined,
+      edition: isBook ? form.edition : undefined,
+      genre: isBook ? form.genre : undefined,
+      language: isBook ? form.language : undefined,
+      variants: [],
+      priceHistory: parseFloat(form.sellPrice) ? [{ date: new Date().toISOString().split("T")[0], price: parseFloat(form.sellPrice), changedBy: "Admin" }] : [],
+    };
+
+    addToStorage(STORAGE_KEYS.PRODUCTS, product);
     toast({ title: "Product Created", description: `"${form.name}" has been added.` });
     navigate("/products");
   };
@@ -67,20 +93,17 @@ const ProductNew = () => {
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/products")}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        <Button variant="ghost" size="icon" onClick={() => navigate("/products")}><ArrowLeft className="h-4 w-4" /></Button>
         <div>
           <h1 className="page-title">New Product</h1>
           <p className="text-[14px] text-muted-foreground mt-0.5">Add a new item to your catalog</p>
         </div>
       </div>
-
       <Card className="border">
         <CardContent className="p-6 space-y-8">
           <FormSection title="General Information">
             <FormField label="Product Name" required placeholder="e.g. The Great Gatsby" value={form.name} onChange={set("name")} />
-            <FormField label="Category" required fieldType="select" value={form.category} onChange={(v) => { set("category")(v); setIsBook(v === "books"); }} options={categories} />
+            <FormField label="Category" required fieldType="select" value={form.category} onChange={(v) => { set("category")(v); setIsBook(v === "Books"); }} options={categories} />
             <FormField label="Description" fieldType="textarea" placeholder="Brief description..." value={form.description} onChange={set("description")} className="md:col-span-2" />
             <FormField label="Barcode" placeholder="Scan or enter barcode" value={form.barcode} onChange={set("barcode")} />
             <div className="space-y-1.5">
@@ -92,24 +115,19 @@ const ProductNew = () => {
               </div>
             </div>
           </FormSection>
-
           <Separator />
-
           <FormSection title="Pricing">
             <FormField label="Buying Price" required type="number" placeholder="0.00" value={form.buyPrice} onChange={set("buyPrice")} helper="Cost price from supplier" />
             <FormField label="Selling Price" required type="number" placeholder="0.00" value={form.sellPrice} onChange={set("sellPrice")} helper="Retail price for customers" />
             <FormField label="Tax (%)" type="number" placeholder="0" value={form.tax} onChange={set("tax")} />
           </FormSection>
-
           <Separator />
-
           <FormSection title="Inventory">
             <FormField label="Stock Quantity" required type="number" placeholder="0" value={form.stock} onChange={set("stock")} />
             <FormField label="Minimum Stock Level" type="number" placeholder="5" value={form.minStock} onChange={set("minStock")} helper="Alert when stock drops below this" />
-            <FormField label="Supplier" fieldType="select" placeholder="Select supplier" value={form.supplier} onChange={set("supplier")} options={suppliers} />
+            <FormField label="Supplier" placeholder="Supplier name" value={form.supplier} onChange={set("supplier")} />
             <FormField label="Shelf Location" placeholder="e.g. A3-R2" value={form.shelfLocation} onChange={set("shelfLocation")} />
           </FormSection>
-
           {isBook && (
             <>
               <Separator />
@@ -123,16 +141,13 @@ const ProductNew = () => {
               </FormSection>
             </>
           )}
-
           <Separator />
-
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Switch id="book-toggle" checked={isBook} onCheckedChange={setIsBook} />
               <Label htmlFor="book-toggle" className="text-[13px] text-muted-foreground">This is a book</Label>
             </div>
           </div>
-
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="outline" onClick={() => navigate("/products")}>Cancel</Button>
             <Button onClick={handleSave}>Save Product</Button>

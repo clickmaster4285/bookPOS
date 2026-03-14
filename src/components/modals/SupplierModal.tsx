@@ -3,13 +3,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import FormField from "@/components/FormField";
 import { toast } from "@/hooks/use-toast";
+import { addToStorage, generateId, STORAGE_KEYS } from "@/lib/storage";
+import type { Supplier } from "@/lib/seedData";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSaved?: () => void;
 }
 
-export default function SupplierModal({ open, onOpenChange }: Props) {
+export default function SupplierModal({ open, onOpenChange, onSaved }: Props) {
   const [form, setForm] = useState({ name: "", contact: "", phone: "", email: "", address: "" });
   const set = (key: string) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -18,17 +21,21 @@ export default function SupplierModal({ open, onOpenChange }: Props) {
       toast({ title: "Validation Error", description: "Supplier name is required.", variant: "destructive" });
       return;
     }
+    const supplier: Supplier = {
+      id: generateId(), name: form.name, contact: form.contact, phone: form.phone, email: form.email,
+      address: form.address, productsSupplied: 0, status: "Active",
+    };
+    addToStorage(STORAGE_KEYS.SUPPLIERS, supplier);
     toast({ title: "Supplier Added", description: `"${form.name}" has been added.` });
     setForm({ name: "", contact: "", phone: "", email: "", address: "" });
     onOpenChange(false);
+    onSaved?.();
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle className="text-[18px]">Add Supplier</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle className="text-[18px]">Add Supplier</DialogTitle></DialogHeader>
         <div className="space-y-4 py-4">
           <FormField label="Supplier Name" required placeholder="e.g. Penguin Books" value={form.name} onChange={set("name")} />
           <FormField label="Contact Person" placeholder="Full name" value={form.contact} onChange={set("contact")} />

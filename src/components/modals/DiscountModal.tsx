@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import FormField from "@/components/FormField";
 import { toast } from "@/hooks/use-toast";
+import { addToStorage, generateId, STORAGE_KEYS } from "@/lib/storage";
+import type { Discount } from "@/lib/seedData";
 
 const discountTypes = [
   { label: "Percentage", value: "percentage" },
@@ -12,9 +14,10 @@ const discountTypes = [
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSaved?: () => void;
 }
 
-export default function DiscountModal({ open, onOpenChange }: Props) {
+export default function DiscountModal({ open, onOpenChange, onSaved }: Props) {
   const [form, setForm] = useState({ name: "", type: "percentage", value: "", startDate: "", endDate: "" });
   const set = (key: string) => (v: string) => setForm((f) => ({ ...f, [key]: v }));
 
@@ -23,17 +26,21 @@ export default function DiscountModal({ open, onOpenChange }: Props) {
       toast({ title: "Validation Error", description: "Name and value are required.", variant: "destructive" });
       return;
     }
+    const discount: Discount = {
+      id: generateId(), name: form.name, type: form.type, value: parseFloat(form.value),
+      startDate: form.startDate, endDate: form.endDate, status: "Active",
+    };
+    addToStorage(STORAGE_KEYS.DISCOUNTS, discount);
     toast({ title: "Discount Created", description: `"${form.name}" discount has been created.` });
     setForm({ name: "", type: "percentage", value: "", startDate: "", endDate: "" });
     onOpenChange(false);
+    onSaved?.();
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle className="text-[18px]">Create Discount</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle className="text-[18px]">Create Discount</DialogTitle></DialogHeader>
         <div className="space-y-4 py-4">
           <FormField label="Discount Name" required placeholder="e.g. Summer Sale 20%" value={form.name} onChange={set("name")} />
           <FormField label="Discount Type" required fieldType="select" value={form.type} onChange={set("type")} options={discountTypes} />
