@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, ShoppingBag } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
@@ -14,6 +15,7 @@ interface PurchaseOrder {
 }
 
 const Purchases = () => {
+  const navigate = useNavigate();
   const [orders] = useState<PurchaseOrder[]>([]);
 
   return (
@@ -23,7 +25,7 @@ const Purchases = () => {
           <h1 className="page-title">Purchases</h1>
           <p className="text-[14px] text-muted-foreground mt-1">Manage purchase orders and restocking</p>
         </div>
-        <Button><Plus className="h-4 w-4 mr-2" />Create Purchase Order</Button>
+        <Button onClick={() => navigate("/purchases/new")}><Plus className="h-4 w-4 mr-2" />Create Purchase Order</Button>
       </div>
 
       <Card className="border">
@@ -34,7 +36,7 @@ const Purchases = () => {
               title="No Purchase Orders Yet"
               description="Create purchase orders to restock inventory from your suppliers."
               actionLabel="Create Purchase Order"
-              onAction={() => {}}
+              onAction={() => navigate("/purchases/new")}
             />
           ) : null}
         </CardContent>

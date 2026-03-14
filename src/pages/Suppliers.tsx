@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
+import SupplierModal from "@/components/modals/SupplierModal";
 
 interface Supplier {
   id: number;
@@ -20,6 +21,7 @@ const suppliersData: Supplier[] = [];
 const Suppliers = () => {
   const [search, setSearch] = useState("");
   const [suppliers] = useState<Supplier[]>(suppliersData);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const filtered = suppliers.filter((s) =>
     s.name.toLowerCase().includes(search.toLowerCase())
@@ -33,7 +35,7 @@ const Suppliers = () => {
             <h1 className="page-title">Suppliers</h1>
             <p className="text-[14px] text-muted-foreground mt-1">Manage your product suppliers</p>
           </div>
-          <Button><Plus className="h-4 w-4 mr-2" />Add Supplier</Button>
+          <Button onClick={() => setModalOpen(true)}><Plus className="h-4 w-4 mr-2" />Add Supplier</Button>
         </div>
         <Card className="border">
           <CardContent className="p-0">
@@ -42,10 +44,11 @@ const Suppliers = () => {
               title="No Suppliers Yet"
               description="Suppliers help you track where products come from. Add your first supplier to get started."
               actionLabel="Add Supplier"
-              onAction={() => {}}
+              onAction={() => setModalOpen(true)}
             />
           </CardContent>
         </Card>
+        <SupplierModal open={modalOpen} onOpenChange={setModalOpen} />
       </div>
     );
   }
@@ -57,7 +60,7 @@ const Suppliers = () => {
           <h1 className="page-title">Suppliers</h1>
           <p className="text-[14px] text-muted-foreground mt-1">Manage your product suppliers</p>
         </div>
-        <Button><Plus className="h-4 w-4 mr-2" />Add Supplier</Button>
+        <Button onClick={() => setModalOpen(true)}><Plus className="h-4 w-4 mr-2" />Add Supplier</Button>
       </div>
 
       <Card className="border">
@@ -104,6 +107,7 @@ const Suppliers = () => {
           </table>
         </CardContent>
       </Card>
+      <SupplierModal open={modalOpen} onOpenChange={setModalOpen} />
     </div>
   );
 };

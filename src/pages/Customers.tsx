@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Search, Plus, Eye } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -12,6 +13,7 @@ const customersData = [
 ];
 
 const Customers = () => {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const filtered = customersData.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -22,7 +24,7 @@ const Customers = () => {
           <h1 className="page-title">Customers</h1>
           <p className="text-[14px] text-muted-foreground mt-1">Manage customer profiles and loyalty</p>
         </div>
-        <Button><Plus className="h-4 w-4 mr-2" />Add Customer</Button>
+        <Button onClick={() => navigate("/customers/new")}><Plus className="h-4 w-4 mr-2" />Add Customer</Button>
       </div>
       <Card className="border">
         <CardHeader className="pb-4">

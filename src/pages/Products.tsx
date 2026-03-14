@@ -55,7 +55,7 @@ const Products = () => {
           <h1 className="page-title">Products</h1>
           <p className="text-[14px] text-muted-foreground mt-1">Manage your product catalog</p>
         </div>
-        <Button>
+        <Button onClick={() => navigate("/products/new")}>
           <Plus className="h-4 w-4 mr-2" />
           Add Product
         </Button>
