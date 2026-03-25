@@ -82,6 +82,7 @@ const Returns = () => {
     }
 
     saveToStorage(STORAGE_KEYS.PRODUCTS, allProducts);
+    logActivity("Return Processed", "return", `${returnId} — ${product?.name} x${qty} — ${form.refundType}`, "Admin");
     setReturns(getFromStorage<ReturnRecord>(STORAGE_KEYS.RETURNS));
     setProducts(allProducts);
     setForm({ saleId: "", productId: "", quantity: "1", refundType: "Cash", reason: "", exchangeProductId: "" });
