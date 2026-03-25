@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+import tailwindcssAnimate from "tailwindcss-animate";
+
 export default {
   darkMode: ["class"],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
@@ -15,6 +17,21 @@ export default {
     extend: {
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
+        heading: ["Plus Jakarta Sans", "system-ui", "-apple-system", "sans-serif"],
+      },
+      spacing: {
+        '18': '4.5rem',
+        '88': '5.5rem',
+        '112': '7rem',
+        '128': '8rem',
+      },
+      fontSize: {
+        'heading-1': ['4rem', { lineHeight: '1.1', fontWeight: '800' }],
+        'heading-2': ['3rem', { lineHeight: '1.2', fontWeight: '700' }],
+        'heading-3': ['2.25rem', { lineHeight: '1.3', fontWeight: '600' }],
+        'heading-4': ['1.875rem', { lineHeight: '1.4', fontWeight: '600' }],
+        'heading-5': ['1.5rem', { lineHeight: '1.4', fontWeight: '500' }],
+        'heading-6': ['1.125rem', { lineHeight: '1.4', fontWeight: '500' }],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -90,5 +107,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [tailwindcssAnimate],
 } satisfies Config;

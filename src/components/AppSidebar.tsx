@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/sidebar";
 
 const navItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "POS / Checkout", url: "/pos", icon: ShoppingCart },
   { title: "Products & Inventory", url: "/products", icon: Package },
   { title: "Purchases / Restocking", url: "/purchases", icon: Truck },

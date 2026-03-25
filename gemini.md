@@ -27,7 +27,12 @@ C:\Users\PC-24\Desktop\bookPOS\
 │   │   ├── seedData.ts   # Data models, interfaces, and initial state
 │   │   ├── storage.ts    # LocalStorage wrapper for CRUD operations
 │   │   └── utils.ts      # Tailwind class merger and formatting helpers
-│   ├── pages/            # Application views (POS, Inventory, Products, etc.)
+│   ├── pages/            # Application views
+│   │   ├── Landing.tsx   # Public-facing landing page with hero slider
+│   │   ├── Login.tsx     # Animated login screen with mock credentials
+│   │   ├── Index.tsx     # Dashboard home
+│   │   ├── POS.tsx       # Point of Sale interface
+│   │   └── ...           # Other management pages
 │   ├── App.tsx           # Root component and route definitions
 │   └── main.tsx          # Application entry point
 ├── public/               # Static assets

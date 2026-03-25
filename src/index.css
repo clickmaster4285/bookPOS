@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,29 +7,31 @@
 @layer base {
   :root {
     --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
-    --background: 220 20% 97.5%;
-    --foreground: 224 71% 4%;
+    /* Premium Light Midnight Emerald Palette */
+    --background: 160 20% 98%;
+    --foreground: 160 50% 5%;
 
     --card: 0 0% 100%;
-    --card-foreground: 224 71% 4%;
+    --card-foreground: 160 50% 5%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 224 71% 4%;
+    --popover-foreground: 160 50% 5%;
 
-    --primary: 221 83% 53%;
+    --primary: 160 84% 25%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 224 71% 4%;
+    --secondary: 160 20% 94%;
+    --secondary-foreground: 160 50% 10%;
 
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
+    --muted: 160 10% 94%;
+    --muted-foreground: 160 15% 40%;
 
-    --accent: 220 14% 96%;
-    --accent-foreground: 224 71% 4%;
+    --accent: 45 93% 47%;
+    --accent-foreground: 160 50% 5%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
     --success: 142 72% 29%;
@@ -38,54 +40,30 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 221 83% 53%;
+    --border: 160 20% 90%;
+    --input: 160 20% 90%;
+    --ring: 160 84% 25%;
 
-    --radius: 0.5rem;
+    --radius: 1rem;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 9% 46%;
-    --sidebar-primary: 221 83% 53%;
+    --sidebar-foreground: 160 15% 40%;
+    --sidebar-primary: 160 84% 25%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 14% 96%;
-    --sidebar-accent-foreground: 224 71% 4%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 221 83% 53%;
+    --sidebar-accent: 160 20% 94%;
+    --sidebar-accent-foreground: 160 50% 5%;
+    --sidebar-border: 160 20% 90%;
+    --sidebar-ring: 160 84% 25%;
   }
 
   .dark {
-    --background: 224 71% 4%;
-    --foreground: 210 20% 98%;
-    --card: 224 71% 7%;
-    --card-foreground: 210 20% 98%;
-    --popover: 224 71% 7%;
-    --popover-foreground: 210 20% 98%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 215 28% 17%;
-    --secondary-foreground: 210 20% 98%;
-    --muted: 215 28% 17%;
-    --muted-foreground: 218 11% 65%;
-    --accent: 215 28% 17%;
-    --accent-foreground: 210 20% 98%;
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 210 20% 98%;
-    --success: 142 72% 29%;
-    --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --border: 215 28% 17%;
-    --input: 215 28% 17%;
-    --ring: 216 34% 17%;
-    --sidebar-background: 224 71% 4%;
-    --sidebar-foreground: 218 11% 65%;
-    --sidebar-primary: 221 83% 53%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 28% 17%;
-    --sidebar-accent-foreground: 210 20% 98%;
-    --sidebar-border: 215 28% 17%;
-    --sidebar-ring: 221 83% 53%;
+    --background: 160 40% 4%;
+    --foreground: 160 10% 98%;
+    --card: 160 40% 6%;
+    --card-foreground: 160 10% 98%;
+    --primary: 160 84% 35%;
+    --ring: 160 84% 35%;
+    --border: 160 30% 15%;
   }
 }
 
@@ -93,28 +71,42 @@
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-primary;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading text-foreground;
   }
 }
 
 @layer components {
   .stat-card {
-    @apply bg-card rounded-lg border p-5 shadow-sm transition-shadow hover:shadow-md;
+    @apply bg-card rounded-2xl border p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-primary/20;
   }
+
   .page-title {
-    @apply text-[28px] font-semibold text-foreground tracking-tight;
+    @apply text-[32px] md:text-[40px] font-bold text-foreground tracking-tight leading-tight font-heading;
   }
+
   .section-title {
-    @apply text-[20px] font-medium text-foreground;
+    @apply text-[24px] md:text-[32px] font-bold text-foreground tracking-tight font-heading;
   }
+
   .card-title {
-    @apply text-[16px] font-medium text-foreground;
+    @apply text-[18px] font-semibold text-foreground font-heading;
   }
+
   .body-text {
-    @apply text-[14px] text-foreground;
+    @apply text-[16px] text-muted-foreground leading-relaxed;
   }
+
   .label-text {
-    @apply text-[12px] text-muted-foreground font-medium uppercase tracking-wider;
+    @apply text-[12px] text-primary font-bold uppercase tracking-[0.2em];
+  }
+  
+  .glass-card {
+    @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-xl;
   }
 }
