@@ -9,7 +9,6 @@ import POS from "./pages/POS";
 import Products from "./pages/Products";
 import ProductNew from "./pages/ProductNew";
 import ProductDetails from "./pages/ProductDetails";
-import Inventory from "./pages/Inventory";
 import Customers from "./pages/Customers";
 import CustomerNew from "./pages/CustomerNew";
 import Sales from "./pages/Sales";
@@ -24,6 +23,7 @@ import Discounts from "./pages/Discounts";
 import Employees from "./pages/Employees";
 import EmployeeNew from "./pages/EmployeeNew";
 import Settings from "./pages/Settings";
+import ActivityLogs from "./pages/ActivityLogs";
 import NotFound from "./pages/NotFound";
 import { useEffect } from "react";
 import { initializeSeedData } from "./lib/seedData";
@@ -48,7 +48,6 @@ const App = () => (
             <Route path="/products" element={<Layout><Products /></Layout>} />
             <Route path="/products/new" element={<Layout><ProductNew /></Layout>} />
             <Route path="/products/:id" element={<Layout><ProductDetails /></Layout>} />
-            <Route path="/inventory" element={<Layout><Inventory /></Layout>} />
             <Route path="/customers" element={<Layout><Customers /></Layout>} />
             <Route path="/customers/new" element={<Layout><CustomerNew /></Layout>} />
             <Route path="/sales" element={<Layout><Sales /></Layout>} />
@@ -62,6 +61,7 @@ const App = () => (
             <Route path="/discounts" element={<Layout><Discounts /></Layout>} />
             <Route path="/employees" element={<Layout><Employees /></Layout>} />
             <Route path="/employees/new" element={<Layout><EmployeeNew /></Layout>} />
+            <Route path="/activity-logs" element={<Layout><ActivityLogs /></Layout>} />
             <Route path="/settings" element={<Layout><Settings /></Layout>} />
             <Route path="*" element={<NotFound />} />
           </Routes>

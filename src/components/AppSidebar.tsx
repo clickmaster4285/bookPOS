@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, ShoppingCart, Package, Warehouse, Truck, Users2, UserCircle,
+  LayoutDashboard, ShoppingCart, Package, Truck, Users2, UserCircle,
   Receipt, RotateCcw, PackageOpen, Percent,
   BarChart3, UsersRound, Settings,
 } from "lucide-react";
@@ -14,8 +14,7 @@ import {
 const navItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "POS / Checkout", url: "/pos", icon: ShoppingCart },
-  { title: "Products", url: "/products", icon: Package },
-  { title: "Inventory", url: "/inventory", icon: Warehouse },
+  { title: "Products & Inventory", url: "/products", icon: Package },
   { title: "Purchases / Restocking", url: "/purchases", icon: Truck },
   { title: "Suppliers", url: "/suppliers", icon: Users2 },
   { title: "Customers", url: "/customers", icon: UserCircle },
