@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import FormField from "@/components/FormField";
 import { getFromStorage, addToStorage, saveToStorage, STORAGE_KEYS } from "@/lib/storage";
+import { logActivity } from "@/lib/activityLog";
 import type { ReturnRecord, Sale, Product } from "@/lib/seedData";
 import { toast } from "@/hooks/use-toast";
 
@@ -81,6 +82,7 @@ const Returns = () => {
     }
 
     saveToStorage(STORAGE_KEYS.PRODUCTS, allProducts);
+    logActivity("Return Processed", "return", `${returnId} — ${product?.name} x${qty} — ${form.refundType}`, "Admin");
     setReturns(getFromStorage<ReturnRecord>(STORAGE_KEYS.RETURNS));
     setProducts(allProducts);
     setForm({ saleId: "", productId: "", quantity: "1", refundType: "Cash", reason: "", exchangeProductId: "" });
