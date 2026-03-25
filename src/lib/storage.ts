@@ -36,11 +36,11 @@ export function generateId(): number {
 }
 
 export function generateStringId(prefix: string): string {
-  const num = getFromStorage(prefix === "S" ? "pos_sales" : prefix === "R" ? "pos_returns" : "pos_purchase_orders").length + 1;
+  const keyMap: Record<string, string> = { S: "pos_sales", R: "pos_returns", PO: "pos_purchase_orders" };
+  const num = getFromStorage(keyMap[prefix] || "pos_sales").length + 1;
   return `${prefix}-${String(num).padStart(3, "0")}`;
 }
 
-// Storage keys
 export const STORAGE_KEYS = {
   PRODUCTS: "pos_products",
   SUPPLIERS: "pos_suppliers",
@@ -53,4 +53,6 @@ export const STORAGE_KEYS = {
   DISCOUNTS: "pos_discounts",
   EMPLOYEES: "pos_employees",
   CATEGORIES: "pos_categories",
+  STOCK_HISTORY: "pos_stock_history",
+  ACTIVITY_LOG: "pos_activity_log",
 } as const;
