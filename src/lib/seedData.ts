@@ -206,7 +206,7 @@ export interface ActivityLog {
   timestamp: string;
 }
 
-const defaultProducts: Product[] = [
+export const defaultProducts: Product[] = [
   { id: 1, name: "The Great Gatsby", category: "Books", stock: 45, minLevel: 10, maxLevel: 100, reorderPoint: 20, buyPrice: 8.00, sellPrice: 14.99, supplier: "Penguin Books", status: "Active", image: null, tax: 0, taxIncluded: false, author: "F. Scott Fitzgerald", priceHistory: [{ date: "2026-03-01", price: 14.99, changedBy: "Admin" }, { date: "2026-02-15", price: 13.99, changedBy: "Admin" }] },
   { id: 2, name: "1984 by George Orwell", category: "Books", stock: 32, minLevel: 10, maxLevel: 80, reorderPoint: 20, buyPrice: 7.50, sellPrice: 12.99, supplier: "Penguin Books", status: "Active", image: null, tax: 0, taxIncluded: false, author: "George Orwell", priceHistory: [] },
   { id: 3, name: "Moleskine Classic A5", category: "Notebooks", stock: 3, minLevel: 10, maxLevel: 50, reorderPoint: 15, buyPrice: 12.00, sellPrice: 19.95, supplier: "Moleskine SPA", status: "Low Stock", image: null, tax: 8, taxIncluded: false, priceHistory: [] },
