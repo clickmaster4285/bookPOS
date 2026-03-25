@@ -234,6 +234,37 @@ const defaultSales: Sale[] = [
   { id: "S-002", date: "2026-03-14 11:05", customer: "Walk-in", items: [{ productId: 1, name: "The Great Gatsby", quantity: 1, price: 14.99, originalPrice: 14.99, itemDiscount: 0, subtotal: 14.99 }], itemCount: 1, subtotal: 13.88, tax: 1.11, discount: 0, total: 14.99, payment: "Cash", status: "Completed" },
 ];
 
+const defaultSuppliers: Supplier[] = [
+  { id: 1, name: "Penguin Books", contact: "Mark Pearson", phone: "(555) 010-2233", email: "orders@penguin.com", address: "345 Hudson St, New York, NY", productsSupplied: 45, status: "Active" },
+  { id: 2, name: "Moleskine SPA", contact: "Elena Rossi", phone: "(555) 010-4455", email: "sales@moleskine.it", address: "Viale Piceno 17, Milano, Italy", productsSupplied: 12, status: "Active" },
+  { id: 3, name: "Pilot Corp", contact: "Kenji Sato", phone: "(555) 010-6677", email: "support@pilotpen.com", address: "7-2, Kyobashi 2-chome, Tokyo", productsSupplied: 8, status: "Active" },
+];
+
+const defaultEmployees: Employee[] = [
+  { id: 1, name: "John Doe", email: "john@bookstore.com", phone: "(555) 987-6543", role: "admin", startDate: "2025-01-10", status: "Active", permissions: defaultPermissions.admin },
+  { id: 2, name: "Jane Smith", email: "jane@bookstore.com", phone: "(555) 876-5432", role: "manager", startDate: "2025-02-15", status: "Active", permissions: defaultPermissions.manager },
+  { id: 3, name: "Bob Wilson", email: "bob@bookstore.com", phone: "(555) 765-4321", role: "cashier", startDate: "2026-03-01", status: "Active", permissions: defaultPermissions.cashier },
+];
+
+const defaultDiscounts: Discount[] = [
+  { id: 1, name: "New Year Sale", type: "percentage", value: 15, applicableCategories: ["Books"], startDate: "2026-01-01", endDate: "2026-12-31", isActive: true, status: "Active" },
+  { id: 2, name: "Bulk Stationery", type: "fixed", value: 5, minPrice: 50, startDate: "2026-03-01", endDate: "2026-06-30", isActive: true, status: "Active" },
+  { id: 3, name: "WELCOME10", type: "percentage", value: 10, couponCode: "WELCOME10", startDate: "2026-01-01", endDate: "2027-01-01", isActive: true, status: "Active" },
+];
+
+const defaultBundles: Bundle[] = [
+  { id: 1, name: "Writer's Starter Kit", products: ["Moleskine Classic A5", "Pilot G2 Pen (Black)"], price: 21.99, description: "Everything you need to start writing.", status: "Active" },
+];
+
+const defaultPurchaseOrders: PurchaseOrder[] = [
+  { id: 1, poNumber: "PO-2026-001", supplier: "Penguin Books", orderDate: "2026-03-10", status: "Received", items: [{ product: "The Great Gatsby", productId: 1, quantity: 50, unitPrice: 8.00 }], totalCost: 400.00 },
+];
+
+const defaultStockHistory: StockAdjustment[] = [
+  { id: 1, productId: 1, productName: "The Great Gatsby", type: "RESTOCK", quantity: 50, previousStock: 0, newStock: 50, reason: "Initial delivery", createdBy: "John Doe", createdAt: "2026-03-10T10:00:00Z" },
+  { id: 2, productId: 3, productName: "Moleskine Classic A5", type: "ADJUST", quantity: 5, previousStock: 0, newStock: 5, reason: "Inventory count", createdBy: "Jane Smith", createdAt: "2026-03-11T14:30:00Z" },
+];
+
 export function initializeSeedData(): void {
   if (getFromStorage(STORAGE_KEYS.PRODUCTS).length === 0) {
     saveToStorage(STORAGE_KEYS.PRODUCTS, defaultProducts);
@@ -244,11 +275,29 @@ export function initializeSeedData(): void {
   if (getFromStorage(STORAGE_KEYS.SALES).length === 0) {
     saveToStorage(STORAGE_KEYS.SALES, defaultSales);
   }
-  [STORAGE_KEYS.SUPPLIERS, STORAGE_KEYS.RETURNS, STORAGE_KEYS.PURCHASE_ORDERS,
-   STORAGE_KEYS.BUNDLES, STORAGE_KEYS.HELD_BILLS, STORAGE_KEYS.DISCOUNTS,
-   STORAGE_KEYS.EMPLOYEES, STORAGE_KEYS.STOCK_HISTORY, STORAGE_KEYS.ACTIVITY_LOG].forEach((key) => {
+  if (getFromStorage(STORAGE_KEYS.SUPPLIERS).length === 0) {
+    saveToStorage(STORAGE_KEYS.SUPPLIERS, defaultSuppliers);
+  }
+  if (getFromStorage(STORAGE_KEYS.EMPLOYEES).length === 0) {
+    saveToStorage(STORAGE_KEYS.EMPLOYEES, defaultEmployees);
+  }
+  if (getFromStorage(STORAGE_KEYS.DISCOUNTS).length === 0) {
+    saveToStorage(STORAGE_KEYS.DISCOUNTS, defaultDiscounts);
+  }
+  if (getFromStorage(STORAGE_KEYS.BUNDLES).length === 0) {
+    saveToStorage(STORAGE_KEYS.BUNDLES, defaultBundles);
+  }
+  if (getFromStorage(STORAGE_KEYS.PURCHASE_ORDERS).length === 0) {
+    saveToStorage(STORAGE_KEYS.PURCHASE_ORDERS, defaultPurchaseOrders);
+  }
+  if (getFromStorage(STORAGE_KEYS.STOCK_HISTORY).length === 0) {
+    saveToStorage(STORAGE_KEYS.STOCK_HISTORY, defaultStockHistory);
+  }
+
+  [STORAGE_KEYS.RETURNS, STORAGE_KEYS.HELD_BILLS, STORAGE_KEYS.ACTIVITY_LOG].forEach((key) => {
     if (localStorage.getItem(key) === null) {
       saveToStorage(key, []);
     }
   });
 }
+
