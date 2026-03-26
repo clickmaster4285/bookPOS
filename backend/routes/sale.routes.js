@@ -1,0 +1,12 @@
+const express = require('express');
+const router = express.Router();
+const saleController = require('../controllers/sale.controller');
+const auth = require('../middleware/auth');
+
+router.use(auth);
+
+router.post('/', saleController.createSale);
+router.get('/history', saleController.getAllSales);
+router.get('/:id', saleController.getSaleDetail);
+
+module.exports = router;
