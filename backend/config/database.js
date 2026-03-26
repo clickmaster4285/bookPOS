@@ -2,11 +2,8 @@ const mongoose = require('mongoose');
 
 const connectDatabase = async () => {
   try {
-    const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/backfsadf';
-    const conn = await mongoose.connect(mongoURI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    const mongoURI = process.env.MONGODB_URI;
+    const conn = await mongoose.connect(mongoURI);
     console.info(`🍃 MongoDB Connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {

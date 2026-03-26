@@ -52,7 +52,7 @@ app.get('/health', (req, res) => {
 app.use('/api', mainRouter);
 
 // 404 handler
-app.use('*', (req, res) => {
+app.use('/{*path}', (req, res) => {
   res.status(404).json({
     success: false,
     message: 'Route not found'

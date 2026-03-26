@@ -67,7 +67,7 @@ const processProductData = (productData) => {
   delete processedProductData.__v;
 
   processedProductData.variants = productData.variants?.map((variant, variantIndex) => {
-    // eslint-disable-next-line no-unused-vars
+     
     const { priceHistory, stockHistory, createdAt, updatedAt, __v, ...rest } = variant;
     const newVariant = { ...rest };
 
