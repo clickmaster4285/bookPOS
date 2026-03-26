@@ -6,7 +6,7 @@ export default function Layout({ children }) {
   return (
     <SidebarProvider defaultOpen={true}>
       <AppSidebar />
-      <SidebarInset className="flex flex-col min-h-screen">
+      <SidebarInset className="flex flex-col min-h-svh">
         <Navbar />
         <main className="flex-1 p-6 overflow-auto bg-background">
           {children}

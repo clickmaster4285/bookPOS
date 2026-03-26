@@ -94,13 +94,13 @@ const Sidebar = React.forwardRef(({ side = "left", variant = "sidebar", collapsi
         </SheetContent>
       </Sheet>);
     }
-    return (<div ref={ref} className={cn("group peer hidden text-sidebar-foreground md:block flex-shrink-0 transition-all duration-300 ease-in-out", state === "collapsed" ? "w-16" : "w-64", className)} data-state={state} data-collapsible={state === "collapsed" ? collapsible : ""} data-variant={variant} data-side={side}>
+    return (<div ref={ref} className={cn("group peer hidden md:flex flex-col text-sidebar-foreground shrink-0 transition-all duration-300 ease-in-out", state === "collapsed" ? "w-16" : "w-64", className)} data-state={state} data-collapsible={state === "collapsed" ? collapsible : ""} data-variant={variant} data-side={side}>
       {/* Gap div that takes up space in the flex layout */}
-      <div className={cn("transition-all duration-300 ease-in-out relative h-svh bg-transparent", state === "collapsed" ? "w-16" : "w-64")}/>
+      <div className={cn("transition-all duration-300 ease-in-out relative h-full flex-shrink-0", state === "collapsed" ? "w-16" : "w-64")}/>
       
       {/* Fixed content div */}
-      <div className={cn("fixed inset-y-0 z-50 hidden h-svh transition-all duration-300 ease-in-out md:flex", state === "collapsed" ? "w-16" : "w-64", side === "left" ? "left-0" : "right-0", className)} {...props}>
-        <div data-sidebar="sidebar" className="flex h-full w-full flex-col bg-sidebar border-r shadow-xl">
+      <div className={cn("fixed inset-y-0 z-50 h-svh transition-all duration-300 ease-in-out flex", state === "collapsed" ? "w-16" : "w-64", side === "left" ? "left-0" : "right-0", className)} {...props}>
+        <div data-sidebar="sidebar" className="flex h-full w-full flex-col bg-sidebar border-r shadow-xl overflow-hidden">
           {children}
         </div>
       </div>
