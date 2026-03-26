@@ -13,7 +13,9 @@ import {
   UsersRound,
   Settings,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Bookmark,
+  Tag
 } from "lucide-react";
 import NavLink from "./NavLink";
 import {
@@ -34,6 +36,8 @@ const navItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "POS / Checkout", url: "/pos", icon: ShoppingCart },
   { title: "Products & Inventory", url: "/products", icon: Package },
+  { title: "Categories", url: "/categories", icon: Tag },
+  { title: "Brands", url: "/brands", icon: Bookmark },
   { title: "Purchases / Restocking", url: "/purchases", icon: Truck },
   { title: "Suppliers", url: "/suppliers", icon: Users2 },
   { title: "Customers", url: "/customers", icon: UserCircle },

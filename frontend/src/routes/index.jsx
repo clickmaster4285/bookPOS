@@ -39,6 +39,8 @@ import Bundles from '@/pages/bundle/Bundles';
 import BundleForm from '@/pages/bundle/BundleForm';
 
 // Other Pages
+import Categories from '@/pages/category/Categories';
+import Brands from '@/pages/brand/Brands';
 import Discounts from '@/pages/discount/Discounts';
 import Suppliers from '@/pages/supplier/Suppliers';
 import ActivityLogs from '@/pages/activityLog/ActivityLogs';
@@ -89,6 +91,8 @@ const AppRoutes = () => {
       <Route path="/bundles/new" element={<Layout><BundleForm /></Layout>} />
 
       {/* Utilities/Other */}
+      <Route path="/categories" element={<Layout><Categories /></Layout>} />
+      <Route path="/brands" element={<Layout><Brands /></Layout>} />
       <Route path="/discounts" element={<Layout><Discounts /></Layout>} />
       <Route path="/suppliers" element={<Layout><Suppliers /></Layout>} />
       <Route path="/activity-logs" element={<Layout><ActivityLogs /></Layout>} />

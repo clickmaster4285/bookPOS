@@ -219,7 +219,7 @@ const POS = () => {
           const disc = getProductDiscount(p, discounts);
           const hasDiscount = disc > 0;
           return (<button key={p.id} onClick={() => addToCart(p)} disabled={p.stock === 0} className={`bg-card border rounded-lg p-3 text-left transition-all group flex flex-col ${p.stock === 0 ? "opacity-60 cursor-not-allowed" : "hover:shadow-md hover:border-primary/30"}`}>
-            <div className="w-full aspect-[4/3] mb-2 rounded-md overflow-hidden relative">
+            <div className="w-full aspect-4/3 mb-2 rounded-md overflow-hidden relative">
               <ProductImage src={p.image} alt={p.name} size="md" className="w-full h-full" />
               {hasDiscount && (<span className="absolute top-1 right-1 bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded">
                 -{Math.round((disc / p.sellPrice) * 100)}%

@@ -28,7 +28,7 @@ export default function VariantModal({ open, onOpenChange }) {
         onOpenChange(false);
     };
     return (<Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent className="sm:max-w-120">
         <DialogHeader>
           <DialogTitle className="text-[18px]">Add Variant</DialogTitle>
         </DialogHeader>

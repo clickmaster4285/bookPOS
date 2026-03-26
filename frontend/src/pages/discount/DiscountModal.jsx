@@ -56,7 +56,7 @@ export default function DiscountModal({ open, onOpenChange, onSaved }) {
         onSaved?.();
     };
     return (<Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px] max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-135 max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle className="text-[18px]">Create Discount</DialogTitle></DialogHeader>
         <div className="space-y-4 py-4">
           <FormField label="Discount Name" required placeholder="e.g. Summer Sale 20%" value={form.name} onChange={set("name")}/>
@@ -79,7 +79,7 @@ export default function DiscountModal({ open, onOpenChange, onSaved }) {
 
           {form.type === "product_specific" && (<div>
               <p className="text-[13px] font-medium text-foreground mb-2">Select Products</p>
-              <div className="border rounded-md p-2 max-h-[150px] overflow-y-auto space-y-1">
+              <div className="border rounded-md p-2 max-h-37.5 overflow-y-auto space-y-1">
                 {products.map((p) => (<label key={p.id} className="flex items-center gap-2 p-1.5 rounded hover:bg-muted/50 cursor-pointer text-[13px]">
                     <input type="checkbox" checked={selectedProducts.includes(p.id)} onChange={(e) => setSelectedProducts(e.target.checked ? [...selectedProducts, p.id] : selectedProducts.filter((id) => id !== p.id))} className="rounded border-input"/>
                     {p.name}

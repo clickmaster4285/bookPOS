@@ -19,7 +19,7 @@ const FloatingShape = ({ className, delay = 0 }) => (<motion.div className={`abs
 const AnimatedBackground = () => (<>
   {/* Gradient mesh background */}
   <div className="absolute inset-0 overflow-hidden">
-    <motion.div className="absolute inset-0 bg-linear-to-br from-primary/15 via-secondary/10 to-accent/5 bg-[length:200%_200%]" animate={{
+    <motion.div className="absolute inset-0 bg-linear-to-br from-primary/15 via-secondary/10 to-accent/5 bg-size-[200%_200%]" animate={{
       backgroundPosition: ["0% 0%", "100% 100%"],
     }} transition={{
       duration: 20,
@@ -29,9 +29,9 @@ const AnimatedBackground = () => (<>
   </div>
 
   {/* Floating shapes */}
-  <FloatingShape className="w-[500px] h-[500px] bg-primary/30 top-[-10%] left-[-10%]" delay={0} />
-  <FloatingShape className="w-[400px] h-[400px] bg-secondary/25 bottom-[-10%] right-[-10%]" delay={5} />
-  <FloatingShape className="w-[300px] h-[300px] bg-accent/20 top-[40%] right-[-5%]" delay={10} />
+  <FloatingShape className="w-125 h-125 bg-primary/30 top-[-10%] left-[-10%]" delay={0} />
+  <FloatingShape className="w-100 h-100 bg-secondary/25 bottom-[-10%] right-[-10%]" delay={5} />
+  <FloatingShape className="w-75 h-75 bg-accent/20 top-[40%] right-[-5%]" delay={10} />
 
   {/* Animated grid pattern overlay */}
   <motion.div className="absolute inset-0 opacity-[0.05]" style={{
@@ -104,7 +104,7 @@ const Login = () => {
                 { icon: BarChart3, title: "Smart Analytics", desc: "Real-time insights into your business" },
                 { icon: Palette, title: "Beautiful Design", desc: "Crafted for modern booksellers" }
               ].map((feature, i) => (<motion.div key={i} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.3 + i * 0.1 }} whileHover={{ x: 8 }} className="flex gap-4 cursor-pointer group">
-                <div className="flex-shrink-0">
+                <div className="shrink-0">
                   <motion.div className="p-3 rounded-xl bg-linear-to-br from-primary/20 to-secondary/10 group-hover:from-primary/30 group-hover:to-secondary/20 transition-all" whileHover={{ scale: 1.1, rotate: 5 }}>
                     <feature.icon className="h-6 w-6 text-primary" />
                   </motion.div>
@@ -168,7 +168,7 @@ const Login = () => {
 
                 {/* Demo Info */}
                 <motion.div whileHover={{ scale: 1.02 }} className="bg-accent/10 border border-accent/20 rounded-2xl p-4 flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 text-accent flex-shrink-0 mt-0.5" />
+                  <AlertCircle className="h-5 w-5 text-accent shrink-0 mt-0.5" />
                   <div className="text-sm">
                     <p className="font-bold text-foreground mb-1">Demo Credentials</p>
                     <p className="text-muted-foreground text-xs">Email: admin@bookstore.com</p>
