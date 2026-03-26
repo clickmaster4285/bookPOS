@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
-import SupplierModal from "@/components/modals/SupplierModal";
+import SupplierModal from "./SupplierModal";
 import { getFromStorage, deleteFromStorage, STORAGE_KEYS } from "@/lib/storage";
 import { toast } from "@/hooks/use-toast";
 const Suppliers = () => {

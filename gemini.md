@@ -1,170 +1,142 @@
 # Project Overview: BookStore POS
 
-A comprehensive Point of Sale (POS) system designed for bookstores and stationery shops. The system manages inventory, sales, customers, suppliers, discounts, and employee roles with detailed activity logging.
+A comprehensive, full-stack Point of Sale (POS) system designed for bookstores and stationery shops. The system manages complex inventory (including book-specific metadata), multi-variant products, sales transactions, customer/supplier relationships, and detailed business analytics.
 
 ## Tech Stack
-- **Frontend**: React 18 (TypeScript)
+
+### Backend (Node.js & Express)
+- **Runtime**: Node.js
+- **Framework**: Express.js
+- **Database**: MongoDB with Mongoose ODM
+- **Authentication**: JWT (JSON Web Tokens) with Role-Based Access Control (RBAC)
+- **Security**: Helmet, Express Rate Limit, CORS
+- **Validation**: Joi / Custom validation middleware
+- **Logging**: Winston / Custom logger utilities
+
+### Frontend (React & Vite)
+- **Framework**: React 19 (JavaScript/JSX)
 - **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **UI Components**: shadcn/ui (based on Radix UI)
-- **Icons**: Lucide React
-- **Data Persistence**: `localStorage` (simulated backend via `src/lib/storage.ts`)
-- **State Management**: React Hooks (useState, useEffect, useContext) and TanStack Query
-- **Routing**: React Router DOM v6
+- **Styling**: Tailwind CSS (v4.x)
+- **UI Components**: shadcn/ui (Radix UI primitives)
+- **State Management**: React Hooks (Custom Hooks per feature) & TanStack Query (v5)
+- **Routing**: React Router DOM (v7)
 - **Forms**: React Hook Form with Zod validation
+- **Icons**: Lucide React
 
-## Directory Structure
-```text
-C:\Users\PC-24\Desktop\bookPOS\
-├── src/
-│   ├── components/       # Reusable UI components (Layout, Sidebar, Modals, etc.)
-│   │   ├── ui/           # shadcn/ui primitive components
-│   │   └── modals/       # Feature-specific modals (Discount, Supplier, Variant, etc.)
-│   ├── hooks/            # Custom React hooks (use-toast, use-mobile)
-│   ├── lib/              # Core business logic and utilities
-│   │   ├── activityLog.ts # Activity tracking engine
-│   │   ├── billing.ts    # Calculation engine for sales and taxes
-│   │   ├── seedData.ts   # Data models, interfaces, and initial state
-│   │   ├── storage.ts    # LocalStorage wrapper for CRUD operations
-│   │   └── utils.ts      # Tailwind class merger and formatting helpers
-│   ├── pages/            # Application views
-│   │   ├── Landing.tsx   # Public-facing landing page with hero slider
-│   │   ├── Login.tsx     # Animated login screen with mock credentials
-│   │   ├── Index.tsx     # Dashboard home
-│   │   ├── POS.tsx       # Point of Sale interface
-│   │   └── ...           # Other management pages
-│   ├── App.tsx           # Root component and route definitions
-│   └── main.tsx          # Application entry point
-├── public/               # Static assets
-├── tailwind.config.ts    # Tailwind CSS configuration
-└── tsconfig.json         # TypeScript configuration
-```
+---
 
-## Data Models (src/lib/seedData.ts)
+## Current Architecture & Implementation
 
-### Product
-```typescript
-interface Product {
-  id: number;
-  name: string;
-  category: string;
-  stock: number;
-  minLevel: number;
-  maxLevel?: number;
-  reorderPoint?: number;
-  buyPrice: number;
-  sellPrice: number;
-  supplier: string;
-  status: string; // Active, Low Stock, Out of Stock
-  image: string | null;
-  barcode?: string;
-  description?: string;
-  tax?: number;
-  taxIncluded?: boolean;
-  author?: string;
-  publisher?: string;
-  isbn?: string;
-  edition?: string;
-  genre?: string;
-  language?: string;
-  variants?: Variant[];
-  priceHistory?: PriceHistoryEntry[];
-  defaultDiscountId?: number;
-}
-```
+### Backend Structure (`/backend`)
+- **Models (`/models`)**:
+    - `User.js`: Handles authentication, roles (Admin, Staff), permissions, and employment details.
+    - `product.model.js`: Supports complex products with multiple variants (size, color, etc.), stock history, and price tracking.
+    - `sale.model.js`: Itemized transactions with tax, discount (item-level & global), and payment methods.
+    - `category.model.js`, `brand.model.js`, `supplier.model.js`: Inventory metadata.
+    - `customer.model.js`: Customer CRM and loyalty tracking.
+    - `discount.model.js`: Flexible discount rules (Percentage, Fixed, Buy X Get Y).
+    - `saleReturn.model.js`: Tracks returned items and processes refunds/stock reversals.
+    - `settings.model.js`: Business-level configurations (Tax, Currency, Shop details).
+- **Controllers (`/controllers`)**: Modular business logic for all entities. `sale.controller.js` manages complex transaction flows.
+- **Middleware (`/middleware`)**: `auth.js` for JWT verification and `errorHandler.js` for centralized error responses.
 
-### Sale
-```typescript
-interface Sale {
-  id: string; // S-001 format
-  date: string;
-  customer: string;
-  customerPhone?: string;
-  items: SaleItem[];
-  itemCount: number;
-  subtotal: number;
-  tax: number;
-  discount: number;
-  couponCode?: string;
-  total: number;
-  payment: string; // Cash, Card, Other
-  status: string; // Completed, Returned
-}
-```
+### Frontend Structure (`/frontend/src`)
+- **Routes (`/routes`)**: Centralized routing configuration in `index.jsx`.
+- **Layouts (`/components/layout`)**:
+    - `Layout.jsx`: Main application shell.
+    - `Navbar.jsx`: Top navigation bar with search and notifications.
+    - `AppSidebar.jsx`: Sidebar navigation.
+    - `NavLink.jsx`: Custom link component for active states.
+- **Pages (`/pages`)**: Modularized folder structure:
+    - `auth/`: Login and authentication pages.
+    - `dashboard/`: Main business overview.
+    - `product/`: Products list, Form (Create/Edit), Details, Inventory, Price History, Variants. *Contains product-specific modals*.
+    - `sale/`: POS interface and Sales history.
+    - `customer/`: Customer list and Form.
+    - `employee/`: Employee list and Form.
+    - `return/`: Sale Returns management.
+    - `purchase/`: Purchase orders and Form.
+    - `bundle/`: Product bundles management.
+    - `discount/`, `supplier/`, `report/`, `settings/`, `activityLog/`: Respective management modules. *Contain module-specific modals*.
+- **Features & API (`/features`, `/lib/api.js`)**: Decoupled API logic using Axios.
+- **Hooks (`/hooks`)**: Feature-specific logic encapsulation.
 
-### Employee & Permissions
-```typescript
-interface EmployeePermissions {
-  maxDiscountPercent: number;
-  canAddItem: boolean;
-  canRemoveItem: boolean;
-  canApplyCoupon: boolean;
-  canEditPrice: boolean;
-  canAdjustStock: boolean;
-  canViewReports: boolean;
-}
+---
 
-interface Employee {
-  id: number;
-  name: string;
-  email: string;
-  role: string; // admin, manager, cashier, stock-clerk
-  status: string;
-  permissions?: EmployeePermissions;
-}
-```
+## Form & Route Patterns
 
-Other models include: `Supplier`, `Customer`, `ReturnRecord`, `PurchaseOrder`, `Bundle`, `Discount`, and `ActivityLog`.
+- **Modular Routing**: All routes are defined in `src/routes/index.jsx` and imported into `App.jsx`.
+- **Reusable Forms**: Each module (Product, Customer, etc.) uses a single `*Form.jsx` component for both **Create** and **Edit** modes.
+- **Modal Reallocation**: Modals are no longer centralized; they reside within their respective module folders in `src/pages` (e.g., `SupplierModal.jsx` is in `pages/supplier/`).
+- **Folder Convention**: Each major module has its own directory in `src/pages` containing its management, form, detail views, and modals.
 
-## API Routes (Simulated)
-Data operations are handled via `src/lib/storage.ts` using `localStorage`.
-- `getFromStorage<T>(key: string)`: Retrieves all records for a key.
-- `saveToStorage<T>(key: string, data: T[])`: Overwrites all records for a key.
-- `addToStorage<T>(key: string, item: T)`: Appends a new record.
-- `updateInStorage<T>(key: string, id: any, updates: Partial<T>)`: Updates a record by ID.
-- `deleteFromStorage<T>(key: string, id: any)`: Removes a record by ID.
+---
 
-## State Management
-- **Local State**: Used extensively within pages (e.g., `POS.tsx`) for cart management and UI toggles.
-- **Persistence**: Managed by the `storage.ts` library, ensuring data survives page reloads.
-- **React Query**: Used for data synchronization where complex fetching or caching might be needed (though primarily local-driven).
+## UI/UX Design System
 
-## Business Logic
+### Typography
+- **Headings**: Use `font-heading` (Plus Jakarta Sans).
+  - `page-title`: 32px-40px, Bold, Tracking-tight.
+  - `section-title`: 24px-32px, Bold.
+  - `card-title`: 18px, Semibold.
+- **Body Text**: Use `font-sans` (Inter).
+  - Default: 16px, `text-muted-foreground` for secondary info.
+  - Labels: 12px, Bold, Uppercase, 0.2em tracking.
+- **Color Usage**:
+  - Primary: Midnight Emerald (Main actions).
+  - Secondary: Teal (Accents).
+  - Accent: Gold/Amber (Warnings/Highlights).
 
-### Billing Calculations (src/lib/billing.ts)
-- **Subtotal**: Sum of (item price × quantity).
-- **Product Discounts**: Calculated based on active discount rules (Product-specific, Category-based, or Price Range).
-- **Coupon Handling**: Applied to the subtotal after product and cart-level discounts.
-- **Tax Engine**: Supports both tax-exclusive (Price + Tax) and tax-inclusive (Price already contains Tax) calculations.
-- **Cart-level Discount**: Percentage or fixed amount applied to the entire bill.
+### Layout & Components
+- **Buttons**:
+  - Main Actions: `bg-linear-to-r from-primary to-secondary`, `rounded-2xl`, shadow on hover.
+  - Secondary: Outlined or Ghost with `border-primary/20`.
+- **Cards**: Use the `stat-card` utility (rounded-2xl, subtle border, hover lift).
+- **Glassmorphism**: Use `glass-card` (white/70, backdrop-blur-xl) for overlays and login-style containers.
 
-### Discount Engine
-Discounts can be:
-1. `percentage`: Percent off price.
-2. `fixed`: Flat amount off price.
-3. `buy_x_get_y`: (Implemented in schema, logic applied during cart processing).
-4. `product_specific`: Only applies to selected products.
-5. `category`: Applies to all products in a category.
-6. `price_range`: Applies based on min/max price limits.
+---
 
-### Inventory Adjustments
-- Automatically decreases stock on **Sale Completion**.
-- Automatically increases stock on **Return Processing**.
-- Status updates (`Active` -> `Low Stock` -> `Out of Stock`) based on `minLevel`.
+## Form Logic & View Patterns
 
-## Activity Tracking (src/lib/activityLog.ts)
-- Logs all critical actions across modules: `billing`, `inventory`, `discount`, `product`, `employee`, `return`, `purchase`.
-- Captures `userName`, `action`, `details`, and `timestamp`.
-- Visible in the **Activity Logs** page for audit purposes.
+### Form Deployment
+- **Short Forms (≤ 5 fields)**:
+  - Use a **Small Modal** (`Dialog` component).
+  - Example: Category create, Brand update, Single-field adjustments.
+- **Long Forms (> 5 fields)**:
+  - Use a **Full Page Form**.
+  - **Step-Based Navigation**: Use `Tabs` at the top to separate logic (e.g., Step 1 | Step 2).
+  - **Avoid** circular steppers; prefer clean, clickable tab headers.
+  - **Reuse**: Use the exact same form component for both **Create** and **Edit** modes (pass an `initialData` prop).
 
-## Permissions & Roles
-Defined in `src/lib/seedData.ts`:
-- **Admin**: Full access (100% discount, price editing, stock adjustments, reports).
-- **Manager**: High access (50% max discount, can view reports).
-- **Cashier**: Restricted (10% max discount, cannot edit prices or adjust stock).
-- **Stock-Clerk**: Restricted (No discounts, can only adjust stock).
+### View Patterns
+- **Detail View**: Always a **Full Page Detail Page**.
+  - Top Section: Key stats/summary.
+  - Main Content: Detailed metadata.
+  - Sidebar/Bottom: Related activity (Sales history, Price changes).
 
-## Important Notes
-- **Data Persistence**: Since `localStorage` is used, data is local to the browser/device. Clearing browser data will reset the system.
-- **Concurrency**: The system is designed for single-terminal use. Multiple tabs/windows sharing the same `localStorage` may lead to race conditions if not handled carefully.
-- **Receipt Printing**: Generates a clean, monospace, printer-friendly receipt using a temporary window.
+---
+
+## Operational Guidelines (Do's & Don'ts)
+
+### ✅ Do
+- **Use Custom Hooks**: Every feature must have a `useFeatureHook.js` to encapsulate TanStack Query logic.
+- **Atomic Components**: Break long forms into smaller sub-components (e.g., `GeneralInfo.jsx`, `PricingSection.jsx`).
+- **Standardized Toasts**: Use the `use-toast.js` hook for all success/error feedback.
+- **Type Safety**: Maintain Zod schemas in `validation/` folders on the frontend and match them with Mongoose schemas.
+- **Surgical Edits**: When fixing bugs, touch only the affected logic.
+
+### ❌ Don't
+- **No Inline Styles**: Use Tailwind classes or CSS variables defined in `index.css`.
+- **No Direct API Calls**: Never call `axios` or `api.js` directly from a `.jsx` page; always go through a Feature API or Hook.
+- **No Hardcoded Values**: Use `constants/` for roles, status strings, and configuration.
+- **No Simulated Data**: Do not add new `localStorage` logic; all new features must be designed for the MongoDB backend.
+
+---
+
+## Strategic Pre-Work Considerations
+1.  **Dependency Check**: Before adding a library, check `package.json` to see if a similar utility already exists.
+2.  **Schema Alignment**: Before building a form, verify the backend Model field names to ensure 1:1 mapping.
+3.  **Responsive First**: Ensure the `AppSidebar` and POS layout are usable on tablets (use `use-mobile.jsx`).
+4.  **Audit Trail**: Every data-modifying action (POST/PATCH/DELETE) should be planned with an accompanying Activity Log entry.
+5.  **State Management**: Use TanStack Query for server state; use `useState`/`useReducer` only for UI-only state (like modal toggles).
+

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import EmptyState from "@/components/EmptyState";
-import DiscountModal from "@/components/modals/DiscountModal";
+import DiscountModal from "./DiscountModal";
 import { getFromStorage, deleteFromStorage, updateInStorage, STORAGE_KEYS } from "@/lib/storage";
 import { toast } from "@/hooks/use-toast";
 const typeLabels = {

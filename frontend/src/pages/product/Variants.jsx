@@ -3,7 +3,7 @@ import { Plus, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
-import VariantModal from "@/components/modals/VariantModal";
+import VariantModal from "./VariantModal";
 const Variants = () => {
     const [variants] = useState([]);
     const [modalOpen, setModalOpen] = useState(false);
