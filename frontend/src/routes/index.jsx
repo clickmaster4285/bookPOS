@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from '@/components/layout/Layout';
+import ProtectedRoute from './ProtectedRoute';
 
 // Auth Pages
 import Login from '@/pages/auth/Login';
@@ -56,48 +57,55 @@ const AppRoutes = () => {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
 
-      {/* Private Routes (Wrapped in Layout) */}
-      <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
+      {/* Private Routes (Wrapped in ProtectedRoute and Layout) */}
+      <Route 
+        path="/dashboard" 
+        element={
+          <ProtectedRoute>
+            <Layout><Dashboard /></Layout>
+          </ProtectedRoute>
+        } 
+      />
 
       {/* Product Module */}
-      <Route path="/products" element={<Layout><Products /></Layout>} />
-      <Route path="/products/new" element={<Layout><ProductForm /></Layout>} />
-      <Route path="/products/:id" element={<Layout><ProductDetails /></Layout>} />
-      <Route path="/inventory" element={<Layout><Inventory /></Layout>} />
-      <Route path="/price-history" element={<Layout><PriceHistory /></Layout>} />
-      <Route path="/variants" element={<Layout><Variants /></Layout>} />
+      <Route path="/products" element={<ProtectedRoute><Layout><Products /></Layout></ProtectedRoute>} />
+      <Route path="/products/new" element={<ProtectedRoute><Layout><ProductForm /></Layout></ProtectedRoute>} />
+      <Route path="/products/:id" element={<ProtectedRoute><Layout><ProductDetails /></Layout></ProtectedRoute>} />
+      <Route path="/inventory" element={<ProtectedRoute><Layout><Inventory /></Layout></ProtectedRoute>} />
+      <Route path="/price-history" element={<ProtectedRoute><Layout><PriceHistory /></Layout></ProtectedRoute>} />
+      <Route path="/variants" element={<ProtectedRoute><Layout><Variants /></Layout></ProtectedRoute>} />
 
       {/* Customer Module */}
-      <Route path="/customers" element={<Layout><Customers /></Layout>} />
-      <Route path="/customers/new" element={<Layout><CustomerForm /></Layout>} />
+      <Route path="/customers" element={<ProtectedRoute><Layout><Customers /></Layout></ProtectedRoute>} />
+      <Route path="/customers/new" element={<ProtectedRoute><Layout><CustomerForm /></Layout></ProtectedRoute>} />
 
       {/* Employee Module */}
-      <Route path="/employees" element={<Layout><Employees /></Layout>} />
-      <Route path="/employees/new" element={<Layout><EmployeeForm /></Layout>} />
+      <Route path="/employees" element={<ProtectedRoute roles={['admin']}><Layout><Employees /></Layout></ProtectedRoute>} />
+      <Route path="/employees/new" element={<ProtectedRoute roles={['admin']}><Layout><EmployeeForm /></Layout></ProtectedRoute>} />
 
       {/* Sale Module */}
-      <Route path="/pos" element={<Layout><POS /></Layout>} />
-      <Route path="/sales" element={<Layout><Sales /></Layout>} />
+      <Route path="/pos" element={<ProtectedRoute><Layout><POS /></Layout></ProtectedRoute>} />
+      <Route path="/sales" element={<ProtectedRoute><Layout><Sales /></Layout></ProtectedRoute>} />
 
       {/* Return Module */}
-      <Route path="/returns" element={<Layout><Returns /></Layout>} />
+      <Route path="/returns" element={<ProtectedRoute><Layout><Returns /></Layout></ProtectedRoute>} />
 
       {/* Purchase Module */}
-      <Route path="/purchases" element={<Layout><Purchases /></Layout>} />
-      <Route path="/purchases/new" element={<Layout><PurchaseForm /></Layout>} />
+      <Route path="/purchases" element={<ProtectedRoute><Layout><Purchases /></Layout></ProtectedRoute>} />
+      <Route path="/purchases/new" element={<ProtectedRoute><Layout><PurchaseForm /></Layout></ProtectedRoute>} />
 
       {/* Bundle Module */}
-      <Route path="/bundles" element={<Layout><Bundles /></Layout>} />
-      <Route path="/bundles/new" element={<Layout><BundleForm /></Layout>} />
+      <Route path="/bundles" element={<ProtectedRoute><Layout><Bundles /></Layout></ProtectedRoute>} />
+      <Route path="/bundles/new" element={<ProtectedRoute><Layout><BundleForm /></Layout></ProtectedRoute>} />
 
       {/* Utilities/Other */}
-      <Route path="/categories" element={<Layout><Categories /></Layout>} />
-      <Route path="/brands" element={<Layout><Brands /></Layout>} />
-      <Route path="/discounts" element={<Layout><Discounts /></Layout>} />
-      <Route path="/suppliers" element={<Layout><Suppliers /></Layout>} />
-      <Route path="/activity-logs" element={<Layout><ActivityLogs /></Layout>} />
-      <Route path="/reports" element={<Layout><Reports /></Layout>} />
-      <Route path="/settings" element={<Layout><Settings /></Layout>} />
+      <Route path="/categories" element={<ProtectedRoute><Layout><Categories /></Layout></ProtectedRoute>} />
+      <Route path="/brands" element={<ProtectedRoute><Layout><Brands /></Layout></ProtectedRoute>} />
+      <Route path="/discounts" element={<ProtectedRoute><Layout><Discounts /></Layout></ProtectedRoute>} />
+      <Route path="/suppliers" element={<ProtectedRoute><Layout><Suppliers /></Layout></ProtectedRoute>} />
+      <Route path="/activity-logs" element={<ProtectedRoute roles={['admin', 'manager']}><Layout><ActivityLogs /></Layout></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute roles={['admin', 'manager']}><Layout><Reports /></Layout></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute roles={['admin']}><Layout><Settings /></Layout></ProtectedRoute>} />
 
       {/* Fallback */}
       <Route path="*" element={<NotFound />} />

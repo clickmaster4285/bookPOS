@@ -1,58 +1,87 @@
-import { useRouter } from 'next/navigation';
-import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
-import { authAPI } from '../features/auth.api';
-import { setAuthErrorRedirector } from '../lib/api';
-import { useCallback, useMemo, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { authAPI } from '@/features/auth.api';
+import { setAuthErrorRedirector } from '@/lib/api';
+import { useCallback, useEffect, useMemo } from 'react';
+import { toast } from 'sonner';
 
 export const useAuth = () => {
-  const router = useRouter();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const token = localStorage.getItem('token');
 
-  const { data: userData, isLoading, isError, error } = useQuery({
+  // Query to get current user data - acts as our global state
+  const { 
+    data: user, 
+    isLoading, 
+    refetch 
+  } = useQuery({
     queryKey: ['me'],
-    queryFn: authAPI.getMe,
+    queryFn: async () => {
+      const response = await authAPI.getMe();
+      return response.data;
+    },
     staleTime: 5 * 60 * 1000,
     retry: false,
-    enabled: typeof window !== 'undefined' && !!localStorage.getItem('token'),
+    enabled: !!token, // Only run if token exists
   });
 
+  // Login mutation
   const loginMutation = useMutation({
     mutationFn: authAPI.login,
-    onSuccess: (data) => {
-      localStorage.setItem('token', data.data.token);
-      queryClient.invalidateQueries({ queryKey: ['me'] });
+    onSuccess: (response) => {
+      const { token: newToken, user: newUser } = response.data;
+      localStorage.setItem('token', newToken);
+      queryClient.setQueryData(['me'], newUser);
+      toast.success('Successfully logged in');
+      
+      const from = location.state?.from?.pathname || '/dashboard';
+      navigate(from, { replace: true });
     },
     onError: (error) => {
-      console.error('Login error:', error);
+      toast.error(error.message || 'Login failed');
     },
   });
 
-  const user = useMemo(() => userData?.data, [userData]);
-  const isAuthenticated = useMemo(() => !!user, [user]);
+  // Logout mutation
+  const logoutMutation = useMutation({
+    mutationFn: authAPI.logout,
+    onSettled: () => {
+      localStorage.removeItem('token');
+      queryClient.clear();
+      navigate('/login', { replace: true });
+      toast.info('Logged out');
+    },
+  });
 
-  const logout = useCallback((redirectPath = '/') => {
-    localStorage.removeItem('token');
-    queryClient.clear();
-    router.replace(redirectPath);
-  }, [router, queryClient]);
+  const logout = useCallback(() => {
+    logoutMutation.mutate();
+  }, [logoutMutation]);
 
-  // Set the global error handler for the API interceptor
+  // Set up global 401/403 handler inside the hook
   useEffect(() => {
     setAuthErrorRedirector((status) => {
       if (status === 401) {
-        logout();
-      } else if (status === 403 && window.location.pathname !== '/forbidden') {
-        router.replace('/forbidden');
+        localStorage.removeItem('token');
+        queryClient.clear();
+        navigate('/login', { 
+          replace: true, 
+          state: { from: location, message: 'Session expired. Please login again.' } 
+        });
       }
     });
-  }, [logout, router]);
+  }, [navigate, location, queryClient]);
 
   return {
-    user,
-    isAuthenticated,
+    user: user || null,
+    isAuthenticated: !!user,
     isLoading,
-    isError,
+    isLoginLoading: loginMutation.isPending,
+    login: loginMutation.mutate,
     logout,
-    loginMutation,
+    refetchMe: refetch,
   };
 };
+
+export default useAuth;

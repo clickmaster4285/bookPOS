@@ -1,142 +1,153 @@
 # Project Overview: BookStore POS
 
-A comprehensive, full-stack Point of Sale (POS) system designed for bookstores and stationery shops. The system manages complex inventory (including book-specific metadata), multi-variant products, sales transactions, customer/supplier relationships, and detailed business analytics.
+A comprehensive, full-stack Point of Sale (POS) system designed for bookstores and stationery shops. The system manages complex inventory, sales, customers, suppliers, discounts, and employee roles with detailed activity logging.
 
 ## Tech Stack
 
 ### Backend (Node.js & Express)
 - **Runtime**: Node.js
-- **Framework**: Express.js
-- **Database**: MongoDB with Mongoose ODM
+- **Framework**: Express.js (v5)
+- **Database**: MongoDB with Mongoose ODM (v9)
 - **Authentication**: JWT (JSON Web Tokens) with Role-Based Access Control (RBAC)
 - **Security**: Helmet, Express Rate Limit, CORS
 - **Validation**: Joi / Custom validation middleware
-- **Logging**: Winston / Custom logger utilities
 
 ### Frontend (React & Vite)
 - **Framework**: React 19 (JavaScript/JSX)
 - **Build Tool**: Vite
 - **Styling**: Tailwind CSS (v4.x)
 - **UI Components**: shadcn/ui (Radix UI primitives)
-- **State Management**: React Hooks (Custom Hooks per feature) & TanStack Query (v5)
+- **State Management**: React Hooks & TanStack Query (v5)
 - **Routing**: React Router DOM (v7)
-- **Forms**: React Hook Form with Zod validation
-- **Icons**: Lucide React
 
 ---
 
-## Current Architecture & Implementation
+## Current Architecture & Progress (Updated March 2026)
 
-### Backend Structure (`/backend`)
-- **Models (`/models`)**:
-    - `User.js`: Handles authentication, roles (Admin, Staff), permissions, and employment details.
-    - `product.model.js`: Supports complex products with multiple variants (size, color, etc.), stock history, and price tracking.
-    - `sale.model.js`: Itemized transactions with tax, discount (item-level & global), and payment methods.
-    - `category.model.js`, `brand.model.js`, `supplier.model.js`: Inventory metadata.
-    - `customer.model.js`: Customer CRM and loyalty tracking.
-    - `discount.model.js`: Flexible discount rules (Percentage, Fixed, Buy X Get Y).
-    - `saleReturn.model.js`: Tracks returned items and processes refunds/stock reversals.
-    - `settings.model.js`: Business-level configurations (Tax, Currency, Shop details).
-- **Controllers (`/controllers`)**: Modular business logic for all entities. `sale.controller.js` manages complex transaction flows.
-- **Middleware (`/middleware`)**: `auth.js` for JWT verification and `errorHandler.js` for centralized error responses.
+### 1. Core Layout (COMPLETED)
+- Responsive `SidebarProvider` with "Gap Technique" for perfect Navbar alignment.
+- Collapsible Sidebar with module-based navigation.
+- Sticky Navbar with search and user profile.
 
-### Frontend Structure (`/frontend/src`)
-- **Routes (`/routes`)**: Centralized routing configuration in `index.jsx`.
-- **Layouts (`/components/layout`)**:
-    - `Layout.jsx`: Main application shell.
-    - `Navbar.jsx`: Top navigation bar with search and notifications.
-    - `AppSidebar.jsx`: Sidebar navigation.
-    - `NavLink.jsx`: Custom link component for active states.
-- **Pages (`/pages`)**: Modularized folder structure:
-    - `auth/`: Login and authentication pages.
-    - `dashboard/`: Main business overview.
-    - `product/`: Products list, Form (Create/Edit), Details, Inventory, Price History, Variants. *Contains product-specific modals*.
-    - `sale/`: POS interface and Sales history.
-    - `customer/`: Customer list and Form.
-    - `employee/`: Employee list and Form.
-    - `return/`: Sale Returns management.
-    - `purchase/`: Purchase orders and Form.
-    - `bundle/`: Product bundles management.
-    - `discount/`, `supplier/`, `report/`, `settings/`, `activityLog/`: Respective management modules. *Contain module-specific modals*.
-- **Features & API (`/features`, `/lib/api.js`)**: Decoupled API logic using Axios.
-- **Hooks (`/hooks`)**: Feature-specific logic encapsulation.
+### 2. Feature Scaffolding (IN PROGRESS)
+- All module folders created in `src/pages`.
+- Centralized routing established in `src/routes/index.jsx`.
+- **Categories** & **Brands** modules implemented with Mock Data for UI validation.
 
 ---
 
-## Form & Route Patterns
+## 🚀 Master Implementation Roadmap (Phase 2 & 3)
 
-- **Modular Routing**: All routes are defined in `src/routes/index.jsx` and imported into `App.jsx`.
-- **Reusable Forms**: Each module (Product, Customer, etc.) uses a single `*Form.jsx` component for both **Create** and **Edit** modes.
-- **Modal Reallocation**: Modals are no longer centralized; they reside within their respective module folders in `src/pages` (e.g., `SupplierModal.jsx` is in `pages/supplier/`).
-- **Folder Convention**: Each major module has its own directory in `src/pages` containing its management, form, detail views, and modals.
+This roadmap follows a strict dependency order: **Security -> Personnel -> Metadata -> Inventory -> Sales -> Analytics**.
+
+### Phase 1: Authentication & User Control
+*Goal: Secure the app and manage who can use it.*
+
+1.  **Auth Module**
+    - **Backend API**: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
+    - **Frontend**: Connect `Login.jsx` to `auth.api.js`. Implement `ProtectedRoute` wrapper in `AppRoutes`.
+    - **Fields**: `email`, `password`.
+    - **Logic**: Store JWT in HttpOnly cookie; manage user state via `AuthContext`.
+
+2.  **Employee Module (Users)**
+    - **Backend API**: `GET/POST /api/users`, `PUT/DELETE /api/users/:id`.
+    - **Frontend**: `Employees.jsx` (List), `EmployeeForm.jsx` (Create/Edit).
+    - **Fields**: `name`, `email`, `role` (Admin/Manager/Cashier), `status`, `permissions` (Object).
+    - **Logic**: Role-based access control (RBAC) for sidebar links.
+
+### Phase 2: Metadata & CRM (The Building Blocks)
+*Goal: Define the entities that products and sales rely on.*
+
+3.  **Categories Module**
+    - **Backend API**: `GET/POST /api/categories`, `PUT/DELETE /api/categories/:id`.
+    - **Frontend**: Transition `Categories.jsx` from Mock to API.
+    - **Fields**: `name`, `description`, `status`.
+
+4.  **Brands Module**
+    - **Backend API**: `GET/POST /api/brands`, `PUT/DELETE /api/brands/:id`.
+    - **Frontend**: Transition `Brands.jsx` from Mock to API.
+    - **Fields**: `name`, `origin`, `description`, `status`.
+
+5.  **Suppliers Module**
+    - **Backend API**: `GET/POST /api/suppliers`, `PUT/DELETE /api/suppliers/:id`.
+    - **Frontend**: `Suppliers.jsx` (List), `SupplierModal.jsx` (Form).
+    - **Fields**: `name`, `contactPerson`, `phone`, `email`, `address`, `status`.
+
+6.  **Customers Module**
+    - **Backend API**: `GET/POST /api/customers`, `PUT/DELETE /api/customers/:id`.
+    - **Frontend**: `Customers.jsx` (List), `CustomerForm.jsx` (Page).
+    - **Fields**: `name`, `phone`, `email`, `loyaltyPoints`, `totalSpent`.
+
+### Phase 3: Inventory & Catalog
+*Goal: Manage the bookstore's physical assets.*
+
+7.  **Products Module**
+    - **Backend API**: `GET/POST /api/products`, `PUT/DELETE /api/products/:id`, `GET /api/products/search`.
+    - **Frontend**: `Products.jsx` (Gallery), `ProductForm.jsx` (Multi-tab Page).
+    - **Fields**: `name`, `sku`, `isbn`, `author`, `category` (Ref), `brand` (Ref), `buyPrice`, `sellPrice`, `stock`, `minLevel`, `variants` (Array).
+    - **Logic**: Barcode generation and Image upload integration.
+
+8.  **Purchases & Restocking**
+    - **Backend API**: `GET/POST /api/purchases`.
+    - **Frontend**: `Purchases.jsx`, `PurchaseForm.jsx`.
+    - **Logic**: Stock incrementation upon "Received" status.
+
+### Phase 4: Point of Sale & Transactions
+*Goal: The heart of the business—making sales.*
+
+9.  **Discounts & Coupons**
+    - **Backend API**: `GET/POST /api/discounts`.
+    - **Frontend**: `Discounts.jsx`, `DiscountModal.jsx`.
+    - **Logic**: Rules for `percentage`, `fixed`, and `buy_x_get_y`.
+
+10. **POS Module (Checkout)**
+    - **Backend API**: `POST /api/sales` (Transaction), `GET /api/products/pos-search`.
+    - **Frontend**: `POS.jsx`.
+    - **Logic**: Cart management, dynamic tax calculation, discount application, receipt printing (browser-side).
+
+11. **Returns & Sale History**
+    - **Backend API**: `GET /api/sales`, `POST /api/sales/return/:id`.
+    - **Frontend**: `Sales.jsx`, `Returns.jsx`.
+    - **Logic**: Stock reversal on refund.
+
+### Phase 5: Monitoring & Settings
+*Goal: Oversight and configuration.*
+
+12. **Activity Logs**
+    - **Backend API**: `GET /api/activity-logs`.
+    - **Frontend**: `ActivityLogs.jsx`.
+    - **Fields**: `user`, `action`, `module`, `details`, `timestamp`.
+
+13. **Reports & Analytics**
+    - **Backend API**: `GET /api/reports/sales-summary`, `GET /api/reports/top-products`.
+    - **Frontend**: `Reports.jsx` (Charts).
+
+14. **Settings**
+    - **Backend API**: `GET/PUT /api/settings`.
+    - **Fields**: `shopName`, `address`, `currency`, `taxRate`.
 
 ---
 
-## UI/UX Design System
+## 🛠️ Integration Checklist per Module
 
-### Typography
-- **Headings**: Use `font-heading` (Plus Jakarta Sans).
-  - `page-title`: 32px-40px, Bold, Tracking-tight.
-  - `section-title`: 24px-32px, Bold.
-  - `card-title`: 18px, Semibold.
-- **Body Text**: Use `font-sans` (Inter).
-  - Default: 16px, `text-muted-foreground` for secondary info.
-  - Labels: 12px, Bold, Uppercase, 0.2em tracking.
-- **Color Usage**:
-  - Primary: Midnight Emerald (Main actions).
-  - Secondary: Teal (Accents).
-  - Accent: Gold/Amber (Warnings/Highlights).
-
-### Layout & Components
-- **Buttons**:
-  - Main Actions: `bg-linear-to-r from-primary to-secondary`, `rounded-2xl`, shadow on hover.
-  - Secondary: Outlined or Ghost with `border-primary/20`.
-- **Cards**: Use the `stat-card` utility (rounded-2xl, subtle border, hover lift).
-- **Glassmorphism**: Use `glass-card` (white/70, backdrop-blur-xl) for overlays and login-style containers.
+For every module integration, follow these 5 steps:
+1.  **Schema Alignment**: Ensure `frontend/validation/*.js` (Zod) matches `backend/models/*.js` (Mongoose).
+2.  **API Layer**: Update/Create the feature file in `src/features/` using `axios`.
+3.  **Custom Hook**: Implement/Update the `useFeatureHook.js` with TanStack Query.
+4.  **UI Switch**: Replace Mock Data with the new Hook.
+5.  **Audit**: Ensure a log entry is created for every Write action (POST/PUT/DELETE).
 
 ---
 
-## Form Logic & View Patterns
-
-### Form Deployment
-- **Short Forms (≤ 5 fields)**:
-  - Use a **Small Modal** (`Dialog` component).
-  - Example: Category create, Brand update, Single-field adjustments.
-- **Long Forms (> 5 fields)**:
-  - Use a **Full Page Form**.
-  - **Step-Based Navigation**: Use `Tabs` at the top to separate logic (e.g., Step 1 | Step 2).
-  - **Avoid** circular steppers; prefer clean, clickable tab headers.
-  - **Reuse**: Use the exact same form component for both **Create** and **Edit** modes (pass an `initialData` prop).
-
-### View Patterns
-- **Detail View**: Always a **Full Page Detail Page**.
-  - Top Section: Key stats/summary.
-  - Main Content: Detailed metadata.
-  - Sidebar/Bottom: Related activity (Sales history, Price changes).
-
----
-
-## Operational Guidelines (Do's & Don'ts)
+## Operational Guidelines
 
 ### ✅ Do
-- **Use Custom Hooks**: Every feature must have a `useFeatureHook.js` to encapsulate TanStack Query logic.
-- **Atomic Components**: Break long forms into smaller sub-components (e.g., `GeneralInfo.jsx`, `PricingSection.jsx`).
-- **Standardized Toasts**: Use the `use-toast.js` hook for all success/error feedback.
-- **Type Safety**: Maintain Zod schemas in `validation/` folders on the frontend and match them with Mongoose schemas.
-- **Surgical Edits**: When fixing bugs, touch only the affected logic.
+- Use **Optimistic UI** for simple deletions.
+- Use **Debouncing** (500ms) on all Search inputs.
+- Keep **Modals for short forms** (Categories, Brands, Stock Adjust).
+- Keep **Full Pages for long forms** (Product, Purchase, Customer).
 
 ### ❌ Don't
-- **No Inline Styles**: Use Tailwind classes or CSS variables defined in `index.css`.
-- **No Direct API Calls**: Never call `axios` or `api.js` directly from a `.jsx` page; always go through a Feature API or Hook.
-- **No Hardcoded Values**: Use `constants/` for roles, status strings, and configuration.
-- **No Simulated Data**: Do not add new `localStorage` logic; all new features must be designed for the MongoDB backend.
-
----
-
-## Strategic Pre-Work Considerations
-1.  **Dependency Check**: Before adding a library, check `package.json` to see if a similar utility already exists.
-2.  **Schema Alignment**: Before building a form, verify the backend Model field names to ensure 1:1 mapping.
-3.  **Responsive First**: Ensure the `AppSidebar` and POS layout are usable on tablets (use `use-mobile.jsx`).
-4.  **Audit Trail**: Every data-modifying action (POST/PATCH/DELETE) should be planned with an accompanying Activity Log entry.
-5.  **State Management**: Use TanStack Query for server state; use `useState`/`useReducer` only for UI-only state (like modal toggles).
-
+- Never hardcode the Backend URL; use `VITE_API_URL`.
+- Do not store raw sensitive info in `activityLog` details.
+- Avoid circular navigation; use the Sidebar for main module switching.
