@@ -38,8 +38,8 @@ const auth = async (req, res, next) => {
             message: 'Access denied. Your account has been deactivated.',
         });
     }
-
-
+    
+    req.user = user;
     next();
   } catch (error) {
     // Pass to the generic error handler

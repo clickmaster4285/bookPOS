@@ -1,23 +1,35 @@
-import { useState, useEffect } from "react";
-import { UserPlus, Users, Trash2, Shield } from "lucide-react";
+import { UserPlus, Users, Trash2, Shield, Pencil } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import EmptyState from "@/components/EmptyState";
-import { getFromStorage, deleteFromStorage, STORAGE_KEYS } from "@/lib/storage";
+import { useStaffList, useDeleteStaff } from "@/features/users.api";
 import { toast } from "@/hooks/use-toast";
+
 const Employees = () => {
     const navigate = useNavigate();
-    const [employees, setEmployees] = useState([]);
-    const reload = () => setEmployees(getFromStorage(STORAGE_KEYS.EMPLOYEES));
-    useEffect(() => { reload(); }, []);
+    const { data: employees, isLoading, isError, error } = useStaffList();
+    const deleteStaff = useDeleteStaff();
+
     const handleDelete = (id, name) => {
-        deleteFromStorage(STORAGE_KEYS.EMPLOYEES, id);
-        reload();
-        toast({ title: "Employee Removed", description: `"${name}" removed.` });
+        if (!confirm(`Are you sure you want to remove "${name}"?`)) return;
+        
+        deleteStaff.mutate(id, {
+            onSuccess: () => {
+                toast({ title: "Employee Removed", description: `"${name}" removed successfully.` });
+            },
+            onError: (err) => {
+                toast({ 
+                    title: "Error", 
+                    description: err?.response?.data?.message || "Failed to remove employee", 
+                    variant: "destructive" 
+                });
+            }
+        });
     };
+
     return (<div className="space-y-6">
       <div className="flex items-center justify-between">
         <div><h1 className="page-title">Employees</h1><p className="text-[14px] text-muted-foreground mt-1">Manage staff and permissions</p></div>
@@ -25,7 +37,13 @@ const Employees = () => {
       </div>
       <Card className="border">
         <CardContent className="p-0">
-          {employees.length === 0 ? (<EmptyState icon={Users} title="No Employees Yet" description="Add employees to manage access and roles." actionLabel="Add Employee" onAction={() => navigate("/employees/new")}/>) : (<table className="w-full">
+          {isLoading ? (
+            <div className="p-12 text-center text-muted-foreground italic">Loading staff...</div>
+          ) : isError ? (
+            <div className="p-12 text-center text-destructive italic">Error loading staff: {error?.message}</div>
+          ) : !employees || employees.length === 0 ? (
+            <EmptyState icon={Users} title="No Employees Yet" description="Add employees to manage access and roles." actionLabel="Add Employee" onAction={() => navigate("/employees/new")}/>
+          ) : (<table className="w-full">
               <thead><tr className="border-b bg-muted/50">
                 <th className="label-text text-left p-3 pl-6">Name</th>
                 <th className="label-text text-left p-3">Email</th>
@@ -38,14 +56,19 @@ const Employees = () => {
               </tr></thead>
               <tbody>
                 {employees.map((e) => {
-                const perms = e.permissions;
-                const permCount = perms ? Object.values(perms).filter((v) => v === true).length : 0;
-                return (<tr key={e.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-                      <td className="p-3 pl-6 text-[14px] font-medium text-foreground">{e.name}</td>
+                  const fullName = `${e.firstName} ${e.lastName || ""}`.trim();
+                  const perms = e.permissions;
+                  const permCount = perms ? Object.keys(perms).filter((k) => k.startsWith('can') && perms[k] === true).length : 0;
+                  return (<tr 
+                        key={e._id} 
+                        className="border-b last:border-0 hover:bg-muted/30 transition-colors cursor-pointer"
+                        onClick={() => navigate(`/employees/${e._id}`)}
+                      >
+                        <td className="p-3 pl-6 text-[14px] font-medium text-foreground">{fullName}</td>
                       <td className="p-3 text-[14px] text-muted-foreground">{e.email}</td>
                       <td className="p-3 text-[14px] text-muted-foreground">{e.phone}</td>
-                      <td className="p-3 text-[14px] capitalize">{e.role}</td>
-                      <td className="p-3 text-[14px] text-right font-medium">{perms?.maxDiscountPercent ?? "—"}%</td>
+                      <td className="p-3 text-[14px] capitalize">{e.role?.replace('_', ' ')}</td>
+                      <td className="p-3 text-[14px] text-right font-medium">{e.transactionLimits?.maxDiscountPercent ?? "—"}%</td>
                       <td className="p-3">
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -65,10 +88,30 @@ const Employees = () => {
                           </TooltipContent>
                         </Tooltip>
                       </td>
-                      <td className="p-3"><Badge variant="secondary" className="bg-success/10 text-success border-0 text-[12px]">{e.status}</Badge></td>
-                      <td className="p-3 pr-6 text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-destructive" onClick={() => handleDelete(e.id, e.name)}><Trash2 className="h-4 w-4"/></Button>
+                      <td className="p-3">
+                        <Badge variant="secondary" className={`${e.employment?.status === 'ACTIVE' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'} border-0 text-[12px] uppercase`}>
+                          {e.employment?.status || "UNKNOWN"}
+                        </Badge>
                       </td>
+                        <td className="p-3 pr-6 text-right flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 hover:text-primary" 
+                            onClick={() => navigate(`/employees/edit/${e._id}`)}
+                          >
+                            <Pencil className="h-4 w-4"/>
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 hover:text-destructive" 
+                            onClick={() => handleDelete(e._id, fullName)} 
+                            disabled={deleteStaff.isPending}
+                          >
+                            <Trash2 className="h-4 w-4"/>
+                          </Button>
+                        </td>
                     </tr>);
             })}
               </tbody>
@@ -77,4 +120,5 @@ const Employees = () => {
       </Card>
     </div>);
 };
+
 export default Employees;

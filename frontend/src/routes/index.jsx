@@ -23,6 +23,7 @@ import CustomerForm from '@/pages/customer/CustomerForm';
 // Employee Pages
 import Employees from '@/pages/employee/Employees';
 import EmployeeForm from '@/pages/employee/EmployeeForm';
+import EmployeeDetails from '@/pages/employee/EmployeeDetails';
 
 // Sale Pages
 import POS from '@/pages/sale/POS';
@@ -81,7 +82,9 @@ const AppRoutes = () => {
 
       {/* Employee Module */}
       <Route path="/employees" element={<ProtectedRoute roles={['admin']}><Layout><Employees /></Layout></ProtectedRoute>} />
+      <Route path="/employees/:id" element={<ProtectedRoute roles={['admin']}><Layout><EmployeeDetails /></Layout></ProtectedRoute>} />
       <Route path="/employees/new" element={<ProtectedRoute roles={['admin']}><Layout><EmployeeForm /></Layout></ProtectedRoute>} />
+      <Route path="/employees/edit/:id" element={<ProtectedRoute roles={['admin']}><Layout><EmployeeForm /></Layout></ProtectedRoute>} />
 
       {/* Sale Module */}
       <Route path="/pos" element={<ProtectedRoute><Layout><POS /></Layout></ProtectedRoute>} />

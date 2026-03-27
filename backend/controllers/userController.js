@@ -12,7 +12,6 @@ const createUser = async (req, res, next) => {
       phone, 
       email, 
       password, 
-      pin,
       hasSystemAccess = false,
       isTwoFactorEnabled = false,
       role = 'general_staff', 
@@ -24,16 +23,13 @@ const createUser = async (req, res, next) => {
       shift,
       salary,
       address,
-      emergencyContact
+      emergencyContact,
+      permissions
     } = req.body;
 
     // Base validation
     if (!firstName) {
       return res.status(400).json({ message: 'First name is required' });
-    }
-
-    if (!pin) {
-      return res.status(400).json({ message: 'PIN is required for all staff members' });
     }
 
     // Conditional validation for system access
@@ -53,9 +49,8 @@ const createUser = async (req, res, next) => {
 
     const userId = generateUserId({ firstName, lastName, role });
     
-    // Security: Hash both password and PIN
+    // Security: Hash password if provided
     const hashedPassword = password ? await hashPassword(password) : undefined;
-    const hashedPin = await hashPassword(pin.toString());
 
     const userData = {
       userId,
@@ -65,10 +60,10 @@ const createUser = async (req, res, next) => {
       phone,
       hasSystemAccess,
       password: hashedPassword,
-      pin: hashedPin,
       isTwoFactorEnabled,
       role,
       transactionLimits,
+      permissions,
       // Employment
       employment: {
         hireDate: hireDate || Date.now(),
@@ -104,6 +99,7 @@ const getAllUsers = async (req, res, next) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
+    const query = { isDeleted: false };
     const [users, total] = await Promise.all([
       User.find(query)
         .populate('deletedBy', 'firstName lastName')
@@ -206,9 +202,8 @@ const updateUser = async (req, res, next) => {
       };
     }
 
-    // Hash credentials if updated
+    // Hash password if updated
     if (updateFields.password) updateFields.password = await hashPassword(updateFields.password);
-    if (updateFields.pin) updateFields.pin = await hashPassword(updateFields.pin.toString());
 
     const user = await User.findOneAndUpdate(
       query,
