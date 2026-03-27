@@ -163,6 +163,5 @@ const discountPromotionSchema = new mongoose.Schema(
 
 // Index for faster searching
 discountPromotionSchema.index({ status: 1, startDate: 1, endDate: 1 });
-discountPromotionSchema.index({ couponCode: 1 });
 
 module.exports = mongoose.model("DiscountPromotion", discountPromotionSchema);

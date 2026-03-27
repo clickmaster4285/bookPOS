@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Lock, Mail, Loader2, Eye, EyeOff, AlertCircle, ArrowRight, Code, Globe, Smartphone, Zap, Shield, BarChart3, Palette } from "lucide-react";
@@ -8,45 +8,100 @@ import { Label } from "@/components/ui/label";
 import useAuth from "@/hooks/useAuth";
 import { toast } from "sonner";
 
-const FloatingShape = ({ className, delay = 0 }) => (<motion.div className={`absolute rounded-full blur-2xl pointer-events-none ${className}`} animate={{
-  opacity: [0.3, 0.5, 0.3],
-  scale: [1, 1.15, 1],
-  rotate: [0, 90, 180, 270, 360]
-}} transition={{
-  duration: 15 + delay,
-  repeat: Infinity,
-  ease: "linear"
-}} />);
+const FloatingShape = ({ className, delay = 0 }) => (
+  <motion.div
+    className={`absolute rounded-full blur-3xl pointer-events-none ${className}`}
+    initial={{ opacity: 0.4, scale: 1 }}
+    animate={{
+      opacity: [0.4, 0.8, 0.4],
+      scale: [1, 1.2, 1],
+      rotate: [0, 90, 180, 270, 360]
+    }}
+    transition={{
+      duration: 15 + delay,
+      repeat: Infinity,
+      ease: "linear"
+    }}
+  />
+);
 
-// Animated background pattern component
+// Memoized Feature Item Component
+const FeatureItem = ({ feature, index }) => (
+  <motion.div
+    initial={{ opacity: 0, x: -30 }}
+    animate={{ opacity: 1, x: 0 }}
+    transition={{ duration: 0.6, delay: 0.3 + index * 0.1 }}
+    whileHover={{ x: 8 }}
+    className="flex gap-4 cursor-pointer group"
+  >
+    <div className="shrink-0">
+      <motion.div
+        className="p-3 rounded-xl bg-linear-to-br from-primary/20 to-secondary/10 group-hover:from-primary/30 group-hover:to-secondary/20 transition-all"
+        whileHover={{ scale: 1.1, rotate: 5 }}
+      >
+        <feature.icon className="h-6 w-6 text-primary" />
+      </motion.div>
+    </div>
+    <div>
+      <h3 className="font-bold text-foreground mb-1">{feature.title}</h3>
+      <p className="text-sm text-muted-foreground">{feature.desc}</p>
+    </div>
+  </motion.div>
+);
+
+// Animated background pattern component - Alternative with stronger grid
 const AnimatedBackground = () => (<>
   {/* Gradient mesh background */}
   <div className="absolute inset-0 overflow-hidden">
-    <motion.div className="absolute inset-0 bg-linear-to-br from-primary/15 via-secondary/10 to-accent/5 bg-size-[200%_200%]" animate={{
-      backgroundPosition: ["0% 0%", "100% 100%"],
-    }} transition={{
-      duration: 20,
-      repeat: Infinity,
-      repeatType: "reverse"
-    }} />
+    <motion.div
+      className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary/15 to-accent/10"
+      style={{
+        backgroundSize: "200% 200%"
+      }}
+      animate={{
+        backgroundPosition: ["0% 0%", "100% 100%"],
+      }}
+      transition={{
+        duration: 20,
+        repeat: Infinity,
+        repeatType: "reverse"
+      }}
+    />
   </div>
 
   {/* Floating shapes */}
-  <FloatingShape className="w-125 h-125 bg-primary/30 top-[-10%] left-[-10%]" delay={0} />
-  <FloatingShape className="w-100 h-100 bg-secondary/25 bottom-[-10%] right-[-10%]" delay={5} />
-  <FloatingShape className="w-75 h-75 bg-accent/20 top-[40%] right-[-5%]" delay={10} />
+  <FloatingShape className="w-96 h-96 bg-primary/40 top-[-10%] left-[-10%] rounded-full blur-3xl" delay={0} />
+  <FloatingShape className="w-[32rem] h-[32rem] bg-secondary/35 bottom-[-10%] right-[-10%] rounded-full blur-3xl" delay={5} />
+  <FloatingShape className="w-80 h-80 bg-accent/30 top-[40%] right-[-5%] rounded-full blur-3xl" delay={10} />
 
-  {/* Animated grid pattern overlay */}
-  <motion.div className="absolute inset-0 opacity-[0.05]" style={{
-    backgroundImage: `linear-gradient(0deg, transparent 24%, rgba(255, 215, 0, 0.15) 25%, rgba(255, 215, 0, 0.15) 26%, transparent 27%, transparent 74%, rgba(255, 215, 0, 0.15) 75%, rgba(255, 215, 0, 0.15) 76%, transparent 77%, transparent), linear-gradient(90deg, transparent 24%, rgba(255, 215, 0, 0.15) 25%, rgba(255, 215, 0, 0.15) 26%, transparent 27%, transparent 74%, rgba(255, 215, 0, 0.15) 75%, rgba(255, 215, 0, 0.15) 76%, transparent 77%, transparent)`,
-    backgroundSize: "60px 60px",
-  }} animate={{
-    opacity: [0.05, 0.1, 0.05],
-  }} transition={{
-    duration: 10,
-    repeat: Infinity,
-    ease: "easeInOut"
-  }} />
+  {/* Grid pattern with SVG for guaranteed visibility */}
+  <div className="absolute inset-0 pointer-events-none">
+    <svg className="absolute inset-0 w-full h-full" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="grid" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255, 215, 0, 0.25)" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid)" />
+      <motion.rect
+        width="100%"
+        height="100%"
+        fill="url(#grid)"
+        initial={{ opacity: 0.15 }}
+        animate={{ opacity: [0.15, 0.3, 0.15] }}
+        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+      />
+    </svg>
+  </div>
+
+  {/* Additional dot pattern for depth */}
+  <div
+    className="absolute inset-0 opacity-[0.03] pointer-events-none"
+    style={{
+      backgroundImage: `radial-gradient(circle, rgba(255,215,0,0.2) 1px, transparent 1px)`,
+      backgroundSize: "32px 32px",
+    }}
+  />
 </>);
 
 const Login = () => {
@@ -54,10 +109,46 @@ const Login = () => {
   const [email, setEmail] = useState("admin@bookstore.com");
   const [password, setPassword] = useState("admin123");
   const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Memoize static data to prevent re-renders
+  const features = useMemo(() => [
+    { icon: Zap, title: "Lightning Fast", desc: "Process complex transactions in seconds" },
+    { icon: Shield, title: "Secure & Private", desc: "Local-first architecture, zero cloud concerns" },
+    { icon: BarChart3, title: "Smart Analytics", desc: "Real-time insights into your business" },
+    { icon: Palette, title: "Beautiful Design", desc: "Crafted for modern booksellers" }
+  ], []);
+
+  const socialProviders = useMemo(() => [
+    { icon: Globe, label: "Google", color: "from-red-500 to-orange-500" },
+    { icon: Code, label: "GitHub", color: "from-slate-700 to-slate-800" },
+    { icon: Smartphone, label: "Apple", color: "from-gray-800 to-gray-900" }
+  ], []);
+
+  const validateForm = () => {
+    const newErrors = {};
+    if (!email) newErrors.email = "Email is required";
+    else if (!email.includes('@')) newErrors.email = "Invalid email format";
+    if (!password) newErrors.password = "Password is required";
+    else if (password.length < 6) newErrors.password = "Password must be at least 6 characters";
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    login({ email, password });
+    if (isSubmitting) return;
+
+    if (!validateForm()) return;
+
+    setIsSubmitting(true);
+    try {
+      await login({ email, password });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (<div className="min-h-screen w-full flex items-center justify-center bg-linear-to-br from-background via-background to-primary/10 relative overflow-hidden">
@@ -67,7 +158,7 @@ const Login = () => {
     <AnimatePresence mode="wait">
       {isLoginLoading ? (
         /* Loading Screen */
-        <motion.div key="loading-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center z-20">
+        <motion.div key="loading-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center justify-center z-20">
           <motion.div animate={{
             scale: [1, 1.15, 1],
             rotate: [0, 180, 360],
@@ -89,7 +180,14 @@ const Login = () => {
           </div>
         </motion.div>
       ) : (
-        <motion.div key="login-container" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.6 }} className="w-full h-screen flex items-center justify-center relative z-10">
+        <motion.div
+          key="login-container"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="w-full h-screen flex items-center justify-center relative z-10"
+        >
           <div className="w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Left Side - Premium Branding */}
             <motion.div initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="hidden lg:flex flex-col justify-center">
@@ -115,31 +213,18 @@ const Login = () => {
               </div>
 
               <div className="space-y-8">
-                {[
-                  { icon: Zap, title: "Lightning Fast", desc: "Process complex transactions in seconds" },
-                  { icon: Shield, title: "Secure & Private", desc: "Local-first architecture, zero cloud concerns" },
-                  { icon: BarChart3, title: "Smart Analytics", desc: "Real-time insights into your business" },
-                  { icon: Palette, title: "Beautiful Design", desc: "Crafted for modern booksellers" }
-                ].map((feature, i) => (<motion.div key={i} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.3 + i * 0.1 }} whileHover={{ x: 8 }} className="flex gap-4 cursor-pointer group">
-                  <div className="shrink-0">
-                    <motion.div className="p-3 rounded-xl bg-linear-to-br from-primary/20 to-secondary/10 group-hover:from-primary/30 group-hover:to-secondary/20 transition-all" whileHover={{ scale: 1.1, rotate: 5 }}>
-                      <feature.icon className="h-6 w-6 text-primary" />
-                    </motion.div>
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-foreground mb-1">{feature.title}</h3>
-                    <p className="text-sm text-muted-foreground">{feature.desc}</p>
-                  </div>
-                </motion.div>))}
+                {features.map((feature, i) => (
+                  <FeatureItem key={i} feature={feature} index={i} />
+                ))}
               </div>
             </motion.div>
 
             {/* Right Side - Login Form */}
             <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.2 }} className="w-full max-w-3xl mx-auto">
-              <div className="backdrop-blur-xl bg-white/10 border border-white/20 rounded-3xl p-8 lg:p-12 shadow-2xl">
-                <div className="mb-10">
-                  <h2 className="text-4xl font-black mb-3 text-foreground font-heading">Sign In</h2>
-                  <p className="text-muted-foreground text-lg">
+              <div className="backdrop-blur-xl bg-white/10 border border-white/20 rounded-3xl p-6 lg:p-12 shadow-2xl">
+                <div className="mb-6 lg:mb-10">
+                  <h2 className="text-3xl lg:text-4xl font-black mb-2 lg:mb-3 text-foreground font-heading">Sign In</h2>
+                  <p className="text-muted-foreground text-base lg:text-lg">
                     Access your bookstore dashboard
                   </p>
                 </div>
@@ -155,9 +240,24 @@ const Login = () => {
                       <motion.div className="absolute inset-0 bg-linear-to-r from-primary/20 to-secondary/20 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur" whileHover={{ scale: 1.02 }} />
                       <div className="relative border rounded-md">
                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary/60 group-hover:text-primary transition-colors" />
-                        <Input id="email" type="email" placeholder="admin@bookstore.com" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-12 h-14 bg-white/5 border border-white/10 rounded-2xl text-base focus:bg-white/10 focus:border-primary/50 transition-all" required />
+                        <Input
+                          id="email"
+                          type="email"
+                          placeholder="admin@bookstore.com"
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (errors.email) setErrors({ ...errors, email: '' });
+                          }}
+                          className={`pl-12 h-14 bg-white/5 border ${errors.email ? 'border-red-500' : 'border-white/10'} rounded-2xl text-base focus:bg-white/10 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all`}
+                          required
+                          aria-label="Email address"
+                        />
                       </div>
                     </div>
+                    {errors.email && (
+                      <p className="text-xs text-red-500 mt-1">{errors.email}</p>
+                    )}
                   </motion.div>
 
                   {/* Password Field */}
@@ -167,7 +267,12 @@ const Login = () => {
                         <Lock className="h-4 w-4 text-primary" />
                         Password
                       </Label>
-                      <motion.button whileHover={{ scale: 1.05 }} type="button" className="text-sm font-bold text-primary hover:text-secondary transition-colors">
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        type="button"
+                        className="text-sm font-bold text-primary hover:text-secondary transition-colors"
+                        aria-label="Reset password"
+                      >
                         Forgot password?
                       </motion.button>
                     </div>
@@ -175,12 +280,32 @@ const Login = () => {
                       <motion.div className="absolute inset-0 bg-linear-to-r from-primary/20 to-secondary/20 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur" whileHover={{ scale: 1.02 }} />
                       <div className="relative border rounded-md">
                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary/60 group-hover:text-primary transition-colors" />
-                        <Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="pl-12 pr-12 h-14 bg-white/5 border border-white/10 rounded-2xl text-base focus:bg-white/10 focus:border-primary/50 transition-all" required />
-                        <motion.button whileHover={{ scale: 1.1 }} type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-primary/60 hover:text-primary transition-colors">
+                        <Input
+                          id="password"
+                          type={showPassword ? "text" : "password"}
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (errors.password) setErrors({ ...errors, password: '' });
+                          }}
+                          className={`pl-12 pr-12 h-14 bg-white/5 border ${errors.password ? 'border-red-500' : 'border-white/10'} rounded-2xl text-base focus:bg-white/10 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all`}
+                          required
+                          aria-label="Password"
+                        />
+                        <motion.button
+                          whileHover={{ scale: 1.1 }}
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-primary/60 hover:text-primary transition-colors"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
                           {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                         </motion.button>
                       </div>
                     </div>
+                    {errors.password && (
+                      <p className="text-xs text-red-500 mt-1">{errors.password}</p>
+                    )}
                   </motion.div>
 
                   {/* Demo Info */}
@@ -195,8 +320,12 @@ const Login = () => {
 
                   {/* Sign In Button */}
                   <motion.div whileHover={{ scale: 1.02 }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 }}>
-                    <Button type="submit" className="w-full h-14 text-base font-black rounded-2xl bg-linear-to-r from-primary to-secondary hover:shadow-2xl hover:shadow-primary/40 transition-all shadow-lg shadow-primary/20" disabled={isLoginLoading}>
-                      {isLoginLoading ? (<>
+                    <Button
+                      type="submit"
+                      className="w-full h-14 text-base font-black rounded-2xl bg-linear-to-r from-primary to-secondary hover:shadow-2xl hover:shadow-primary/40 transition-all shadow-lg shadow-primary/20"
+                      disabled={isLoginLoading || isSubmitting}
+                    >
+                      {isLoginLoading || isSubmitting ? (<>
                         <Loader2 className="mr-3 h-5 w-5 animate-spin" />
                         Signing in...
                       </>) : (<motion.div className="flex items-center justify-center gap-2" whileHover={{ gap: 12 }}>
@@ -221,23 +350,37 @@ const Login = () => {
                   </div>
 
                   <div className="grid grid-cols-3 gap-3">
-                    {[
-                      { icon: Globe, label: "Google", color: "from-red-500 to-orange-500" },
-                      { icon: Code, label: "GitHub", color: "from-slate-700 to-slate-800" },
-                      { icon: Smartphone, label: "Apple", color: "from-gray-800 to-gray-900" }
-                    ].map((provider, i) => (<motion.button key={i} whileHover={{ scale: 1.08, y: -3 }} whileTap={{ scale: 0.95 }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.5 + i * 0.1 }} title={provider.label} type="button" className="h-13 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 flex items-center justify-center transition-all group relative overflow-hidden">
-                      <motion.div className="absolute inset-0 bg-linear-to-r opacity-0 group-hover:opacity-10" whileHover={{ opacity: 0.1 }} />
-                      <motion.div animate={{ rotate: [0, 360] }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }} className="absolute inset-0 opacity-0 group-hover:opacity-5" style={{
-                        background: `conic-gradient(from 0deg, rgba(0, 168, 120, 0.2), transparent)`
-                      }} />
-                      <provider.icon className="h-5 w-5 text-foreground/70 group-hover:text-foreground transition-colors relative z-10" />
-                    </motion.button>))}
+                    {socialProviders.map((provider, i) => (
+                      <motion.button
+                        key={i}
+                        whileHover={{ scale: 1.08, y: -3 }}
+                        whileTap={{ scale: 0.95 }}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4, delay: 0.5 + i * 0.1 }}
+                        title={provider.label}
+                        type="button"
+                        aria-label={`Sign in with ${provider.label}`}
+                        className="h-13 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 flex items-center justify-center transition-all group relative overflow-hidden"
+                      >
+                        <motion.div className="absolute inset-0 bg-linear-to-r opacity-0 group-hover:opacity-10" whileHover={{ opacity: 0.1 }} />
+                        <motion.div animate={{ rotate: [0, 360] }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }} className="absolute inset-0 opacity-0 group-hover:opacity-5" style={{
+                          background: `conic-gradient(from 0deg, rgba(0, 168, 120, 0.2), transparent)`
+                        }} />
+                        <provider.icon className="h-5 w-5 text-foreground/70 group-hover:text-foreground transition-colors relative z-10" />
+                      </motion.button>
+                    ))}
                   </div>
 
                   {/* Sign Up Link */}
                   <p className="text-center text-muted-foreground mt-8">
                     Don&apos;t have an account?{" "}
-                    <motion.button whileHover={{ scale: 1.05 }} type="button" className="font-bold text-primary hover:text-secondary transition-colors">
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      type="button"
+                      className="font-bold text-primary hover:text-secondary transition-colors"
+                      aria-label="Contact administrator"
+                    >
                       Contact Administrator
                     </motion.button>
                   </p>
@@ -245,9 +388,9 @@ const Login = () => {
 
                 {/* Footer */}
                 <div className="mt-8 pt-8 border-t border-white/10 flex justify-center gap-6 text-xs text-muted-foreground">
-                  <a href="#" className="hover:text-primary transition-colors font-medium">Privacy</a>
-                  <a href="#" className="hover:text-primary transition-colors font-medium">Terms</a>
-                  <a href="#" className="hover:text-primary transition-colors font-medium">Support</a>
+                  <a href="#" className="hover:text-primary transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-sm">Privacy</a>
+                  <a href="#" className="hover:text-primary transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-sm">Terms</a>
+                  <a href="#" className="hover:text-primary transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-sm">Support</a>
                 </div>
               </div>
             </motion.div>

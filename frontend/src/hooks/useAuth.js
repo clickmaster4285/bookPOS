@@ -36,8 +36,7 @@ export const useAuth = () => {
       queryClient.setQueryData(['me'], newUser);
       toast.success('Successfully logged in');
       
-      const from = location.state?.from?.pathname || '/dashboard';
-      navigate(from, { replace: true });
+      navigate('/dashboard');
     },
     onError: (error) => {
       toast.error(error.message || 'Login failed');
