@@ -12,9 +12,6 @@ import Dashboard from '@/pages/dashboard/Dashboard';
 import Products from '@/pages/product/Products';
 import ProductForm from '@/pages/product/ProductForm';
 import ProductDetails from '@/pages/product/ProductDetails';
-import Inventory from '@/pages/product/Inventory';
-import PriceHistory from '@/pages/product/PriceHistory';
-import Variants from '@/pages/product/Variants';
 
 // Customer Pages
 import Customers from '@/pages/customer/Customers';
@@ -73,9 +70,6 @@ const AppRoutes = () => {
       <Route path="/products/new" element={<ProtectedRoute><Layout><ProductForm /></Layout></ProtectedRoute>} />
       <Route path="/products/edit/:id" element={<ProtectedRoute><Layout><ProductForm /></Layout></ProtectedRoute>} />
       <Route path="/products/:id" element={<ProtectedRoute><Layout><ProductDetails /></Layout></ProtectedRoute>} />
-      <Route path="/inventory" element={<ProtectedRoute><Layout><Inventory /></Layout></ProtectedRoute>} />
-      <Route path="/price-history" element={<ProtectedRoute><Layout><PriceHistory /></Layout></ProtectedRoute>} />
-      <Route path="/variants" element={<ProtectedRoute><Layout><Variants /></Layout></ProtectedRoute>} />
 
       {/* Customer Module */}
       <Route path="/customers" element={<ProtectedRoute><Layout><Customers /></Layout></ProtectedRoute>} />

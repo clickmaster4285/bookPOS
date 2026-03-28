@@ -171,7 +171,7 @@ const ProductDetails = () => {
             </CardContent>
           </Card>
           <Dialog open={variantOpen} onOpenChange={setVariantOpen}>
-            <DialogContent className="sm:max-w-[480px]">
+            <DialogContent className="sm:max-w-120">
               <DialogHeader><DialogTitle className="text-[18px]">Add Variant</DialogTitle></DialogHeader>
               <div className="space-y-4 py-4">
                 <FormField label="Variant Type" required fieldType="select" placeholder="Select type" value={variantForm.type} onChange={setVF("type")} options={variantTypes}/>

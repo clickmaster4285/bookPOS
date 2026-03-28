@@ -294,7 +294,6 @@ const Products = () => {
                     <th className="text-right p-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current</th>
                     <th className="text-right p-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Min Level</th>
                     <th className="text-left p-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="text-right p-4 pr-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-muted/20">
@@ -323,11 +322,6 @@ const Products = () => {
                         ) : (
                           <Badge className="bg-success/10 text-success hover:bg-success/10 border-0">OK</Badge>
                         )}
-                      </td>
-                      <td className="p-4 pr-6 text-right">
-                        <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setAdjustProduct({ ...p, variantId: v._id })}>
-                          <PackagePlus className="h-3.5 w-3.5 mr-1" />Adjust
-                        </Button>
                       </td>
                     </tr>
                   )) || [])}

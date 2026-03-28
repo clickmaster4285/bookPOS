@@ -61,7 +61,7 @@ export default function StockAdjustModal({ product, onClose, onSaved }) {
         onSaved?.();
     };
     return (<Dialog open={!!product} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[420px]">
+      <DialogContent className="sm:max-w-105">
         <DialogHeader><DialogTitle className="text-[18px]">Adjust Stock — {product.name}</DialogTitle></DialogHeader>
         <div className="space-y-4 py-4">
           <div className="flex items-center gap-4 p-3 rounded-lg bg-muted/50">

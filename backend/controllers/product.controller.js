@@ -202,21 +202,6 @@ const getAllProducts = async (req, res, next) => {
         const buildPipeline = (isCount = false) => {
             const pipeline = [
                 { $match: matchStage },
-                // Conditional locking for non-admin users if is provided by middleware
-                {
-                    $group: {
-                        _id: '$_id',
-                        productName: { $first: '$productName' },
-                        description: { $first: '$description' },
-                        category: { $first: '$category' },
-                        brand: { $first: '$brand' },
-                        // Recalculate totalStock based on available variants in the if filtered
-                        totalStock: { $sum: '$variants.stock' }, 
-                        isActive: { $first: '$isActive' },
-                        createdAt: { $first: '$createdAt' },
-                        variants: { $push: '$variants' }
-                    }
-                }
             ];
 
             if (!isCount) {
@@ -473,11 +458,12 @@ const updateProduct = async (req, res, next) => {
             }
 
             // Stock History & Manual Adjustment
-            const { stockChangeAmount, stockChangeType, stockChangeReason } = variantData;
+            const { stockChangeAmount, stockChangeType, stockChangeReason, stockChangeDate } = variantData;
             if (typeof stockChangeAmount === 'number' && stockChangeType) {
                 const explicitChange = stockChangeAmount;
                 const explicitType = stockChangeType;
                 const explicitReason = stockChangeReason || 'Manual adjustment via form';
+                const explicitDate = stockChangeDate || new Date();
 
                 const newCalculatedStock = variantToUpdate.stock + explicitChange;
 
@@ -486,6 +472,7 @@ const updateProduct = async (req, res, next) => {
                     change: explicitChange,
                     type: explicitType,
                     reason: explicitReason,
+                    date: explicitDate,
                     performedBy: req.user._id,
                 });
                 variantToUpdate.stock = newCalculatedStock;

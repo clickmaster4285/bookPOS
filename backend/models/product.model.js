@@ -185,11 +185,10 @@ const productSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-productSchema.pre('save', function(next) {
+productSchema.pre('save', async function() {
     this.totalStock = this.variants.reduce((acc, variant) => {
         return variant.isDeleted ? acc : acc + variant.stock;
     }, 0);
-    next();
 });
 
 module.exports = mongoose.model('Product', productSchema);

@@ -77,8 +77,9 @@ const createInitialVariantHistory = (mutableVariant, userId) => {
     if (initialStock > 0) {
         stockHistory.push({
             change: initialStock,
-            type: 'RESTOCK',
-            reason: 'Initial stock',
+            type: mutableVariant.stockChangeType || 'RESTOCK',
+            reason: mutableVariant.stockChangeReason || 'Initial stock',
+            date: mutableVariant.stockChangeDate || new Date(),
             performedBy: userId,
         });
     }

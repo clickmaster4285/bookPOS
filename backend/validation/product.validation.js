@@ -42,6 +42,7 @@ const variantSchema = Joi.object({
   stockChangeAmount: Joi.number().optional(),
   stockChangeType: Joi.string().valid('RESTOCK', 'SALE', 'RETURN', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT', null, '').optional(),
   stockChangeReason: Joi.string().trim().max(200).allow(null, '').optional(),
+  stockChangeDate: Joi.date().iso().allow(null, '').optional(),
   createdAt: Joi.any().strip(),
   updatedAt: Joi.any().strip(),
   __v: Joi.any().strip(),

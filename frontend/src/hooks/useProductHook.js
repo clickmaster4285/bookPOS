@@ -36,6 +36,10 @@ export const useProductHook = (productId = null) => {
         qrCode: '',
         minStockLevel: 0,
         maxStockLevel: 0,
+        stockChangeAmount: 0,
+        stockChangeType: '',
+        stockChangeReason: '',
+        stockChangeDate: new Date().toISOString().split('T')[0],
       }
     ]
   });
@@ -65,6 +69,10 @@ export const useProductHook = (productId = null) => {
           qrCode: v.qrCode || '',
           minStockLevel: v.minStockLevel || 0,
           maxStockLevel: v.maxStockLevel || 0,
+          stockChangeAmount: 0,
+          stockChangeType: '',
+          stockChangeReason: '',
+          stockChangeDate: new Date().toISOString().split('T')[0],
         })) || []
       });
     }
@@ -99,6 +107,10 @@ export const useProductHook = (productId = null) => {
           qrCode: '',
           minStockLevel: 0,
           maxStockLevel: 0,
+          stockChangeAmount: 0,
+          stockChangeType: '',
+          stockChangeReason: '',
+          stockChangeDate: new Date().toISOString().split('T')[0],
         }
       ]
     }));
@@ -123,6 +135,10 @@ export const useProductHook = (productId = null) => {
             qrCode: '',
             minStockLevel: 0,
             maxStockLevel: 0,
+            stockChangeAmount: 0,
+            stockChangeType: '',
+            stockChangeReason: '',
+            stockChangeDate: new Date().toISOString().split('T')[0],
           }]
         };
       }
