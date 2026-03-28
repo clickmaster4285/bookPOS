@@ -1,13 +1,12 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Search, Plus, Edit, Trash2, Eye, PackagePlus, AlertTriangle, LayoutGrid, ListFilter, Package } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProductImage from "@/components/ProductImage";
-import StockAdjustModal from "./StockAdjustModal";
 import { useGetAllProducts, useDeleteProduct, useGetProductStats } from "@/features/product.api";
 import { toast } from "sonner";
 import { getImageUrl } from "@/lib/utils";
@@ -42,7 +41,6 @@ const Products = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
-  const [adjustProduct, setAdjustProduct] = useState(null);
 
   // Fetch real data
   const { data: productsData, isLoading } = useGetAllProducts({
@@ -214,8 +212,8 @@ const Products = () => {
                     ) : filteredProducts.length > 0 ? (
                       filteredProducts.map((p) => {
                         const prices = p.variants?.map(v => v.priceHistory?.[v.priceHistory.length - 1]?.sellingPrice || 0) || [];
-                        const minPrice = Math.min(...prices);
-                        const maxPrice = Math.max(...prices);
+                        const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+                        const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
                         const displayPrice = minPrice === maxPrice ? `$${minPrice.toFixed(2)}` : `$${minPrice.toFixed(2)} - $${maxPrice.toFixed(2)}`;
                         
                         return (
@@ -331,8 +329,6 @@ const Products = () => {
           </Card>
         </TabsContent>
       </Tabs>
-
-      <StockAdjustModal product={adjustProduct} onClose={() => setAdjustProduct(null)} />
     </div>
   );
 };

@@ -1,110 +1,136 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Edit, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit, Plus, Trash2, History, Package, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import ProductImage from "@/components/ProductImage";
-import FormField from "@/components/FormField";
-import { getFromStorage, saveToStorage, STORAGE_KEYS } from "@/lib/storage";
-import { toast } from "@/hooks/use-toast";
-const variantTypes = [
-    { label: "Color", value: "color" },
-    { label: "Size", value: "size" },
-    { label: "Edition", value: "edition" },
-    { label: "Format", value: "format" },
-];
+import { useGetProductById } from "@/features/product.api";
+import { getImageUrl } from "@/lib/utils";
+import { format } from "date-fns";
+
 const ProductDetails = () => {
-    const { id } = useParams();
-    const navigate = useNavigate();
-    const [product, setProduct] = useState(null);
-    const [variantOpen, setVariantOpen] = useState(false);
-    const [variantForm, setVariantForm] = useState({ type: "", value: "", barcode: "", price: "", stock: "" });
-    useEffect(() => {
-        const products = getFromStorage(STORAGE_KEYS.PRODUCTS);
-        const found = products.find((p) => p.id === Number(id));
-        setProduct(found || null);
-    }, [id]);
-    if (!product)
-        return <div className="p-6 text-muted-foreground">Product not found.</div>;
-    const updateProduct = (updates) => {
-        const products = getFromStorage(STORAGE_KEYS.PRODUCTS);
-        const idx = products.findIndex((p) => p.id === product.id);
-        if (idx !== -1) {
-            products[idx] = { ...products[idx], ...updates };
-            saveToStorage(STORAGE_KEYS.PRODUCTS, products);
-            setProduct(products[idx]);
-        }
-    };
-    const addVariant = () => {
-        if (!variantForm.type || !variantForm.value) {
-            toast({ title: "Validation Error", description: "Type and value are required.", variant: "destructive" });
-            return;
-        }
-        const newVariant = {
-            id: Date.now(),
-            type: variantForm.type,
-            value: variantForm.value,
-            barcode: variantForm.barcode,
-            price: parseFloat(variantForm.price) || product.sellPrice,
-            stock: parseInt(variantForm.stock) || 0,
-        };
-        updateProduct({ variants: [...(product.variants || []), newVariant] });
-        setVariantForm({ type: "", value: "", barcode: "", price: "", stock: "" });
-        setVariantOpen(false);
-        toast({ title: "Variant Added", description: `"${newVariant.value}" variant created.` });
-    };
-    const deleteVariant = (variantId) => {
-        updateProduct({ variants: (product.variants || []).filter((v) => v.id !== variantId) });
-        toast({ title: "Variant Deleted" });
-    };
-    const setVF = (key) => (v) => setVariantForm((f) => ({ ...f, [key]: v }));
-    return (<div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/products")}><ArrowLeft className="h-4 w-4"/></Button>
-        <div className="flex-1">
-          <h1 className="page-title">{product.name}</h1>
-          <p className="text-[14px] text-muted-foreground mt-1">{product.category}</p>
+  const { id } = useParams();
+  const navigate = useNavigate();
+  
+  const { data: product, isLoading, isError, error } = useGetProductById(id);
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading product details...</div>;
+  }
+
+  if (isError || !product) {
+    return (
+      <div className="p-8 flex flex-col items-center justify-center text-center space-y-4">
+        <AlertCircle className="h-12 w-12 text-destructive opacity-50" />
+        <div>
+          <h2 className="text-xl font-bold">Product Not Found</h2>
+          <p className="text-muted-foreground">{error?.response?.data?.message || "The requested product could not be loaded."}</p>
         </div>
-        <Button variant="outline"><Edit className="h-4 w-4 mr-2"/>Edit Product</Button>
+        <Button onClick={() => navigate("/products")}>Back to Products</Button>
+      </div>
+    );
+  }
+
+  // Helper to get total stock across all variants 
+  const totalStock = product.variants?.reduce((sum, v) => sum + (v.stock || 0), 0) || 0;
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Header */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/products")} className="rounded-full">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="page-title text-3xl font-bold tracking-tight">{product.productName}</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">
+                {product.category?.name || "No Category"}
+              </Badge>
+              {product.brand && (
+                <Badge variant="outline" className="bg-muted text-muted-foreground">
+                  {product.brand.name}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" onClick={() => navigate(`/products/edit/${id}`)}>
+            <Edit className="h-4 w-4 mr-2" /> Edit Product
+          </Button>
+        </div>
       </div>
 
-      <Tabs defaultValue="general" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="general">General Info</TabsTrigger>
-          <TabsTrigger value="pricing">Pricing</TabsTrigger>
-          <TabsTrigger value="inventory">Inventory</TabsTrigger>
-          <TabsTrigger value="variants">Variants</TabsTrigger>
-          <TabsTrigger value="price-history">Price History</TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="general" className="space-y-6">
+        <div className="flex overflow-x-auto pb-1">
+          <TabsList className="bg-white/50 backdrop-blur-sm border shadow-sm h-12 p-1">
+            <TabsTrigger value="general" className="gap-2 px-4">General Info</TabsTrigger>
+            <TabsTrigger value="variants" className="gap-2 px-4">Variants & Stock</TabsTrigger>
+            <TabsTrigger value="history" className="gap-2 px-4">Activity Logs</TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="general">
+        {/* General Info Tab */}
+        <TabsContent value="general" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="border">
-              <CardContent className="p-6 flex items-center justify-center">
-                <ProductImage src={product.image} alt={product.name} size="lg"/>
+            <Card className="border-none shadow-md">
+              <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
+                <ProductImage 
+                  src={product.variants?.[0]?.images?.[0]} 
+                  alt={product.productName} 
+                  className="w-full aspect-square rounded-xl object-cover shadow-sm"
+                />
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground">Status</p>
+                  <Badge className={product.isActive ? "bg-success/10 text-success hover:bg-success/20" : "bg-destructive/10 text-destructive hover:bg-destructive/20"}>
+                    {product.isActive ? "Active" : "Inactive"}
+                  </Badge>
+                </div>
               </CardContent>
             </Card>
-            <Card className="border lg:col-span-2">
-              <CardHeader className="pb-4"><CardTitle className="card-title">Product Information</CardTitle></CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-y-4 gap-x-8">
-                  {[
-            ["Category", product.category],
-            ["Supplier", product.supplier],
-            ["Barcode", product.barcode || "—"],
-            ["Description", product.description || "—"],
-            ...(product.author ? [["Author", product.author]] : []),
-            ...(product.isbn ? [["ISBN", product.isbn]] : []),
-        ].map(([label, value]) => (<div key={label}>
-                      <p className="label-text mb-1">{label}</p>
-                      <p className="text-[14px] font-medium text-foreground">{value}</p>
-                    </div>))}
-                  <div>
-                    <p className="label-text mb-1">Status</p>
-                    <Badge variant="secondary" className="bg-success/10 text-success border-0 text-[12px]">{product.status}</Badge>
+
+            <Card className="border-none shadow-md lg:col-span-2">
+              <CardHeader className="pb-4 border-b">
+                <CardTitle className="text-lg font-semibold">Detailed Specifications</CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Description</p>
+                      <p className="text-sm leading-relaxed">{product.description || "No description provided."}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Unit</p>
+                        <p className="text-sm font-medium">{product.unit}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Tax Rate</p>
+                        <p className="text-sm font-medium">{product.taxRate}%</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Total Stock</p>
+                        <p className="text-lg font-bold text-primary">{totalStock}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Storage</p>
+                        <Badge variant="secondary" className="mt-1">{product.storageRequirement}</Badge>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Last Updated</p>
+                      <p className="text-sm font-medium">{format(new Date(product.updatedAt), "PPP p")}</p>
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -112,106 +138,141 @@ const ProductDetails = () => {
           </div>
         </TabsContent>
 
-        <TabsContent value="pricing">
-          <Card className="border">
-            <CardHeader className="pb-4"><CardTitle className="card-title">Pricing</CardTitle></CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-8">
-                <div><p className="label-text mb-1">Buy Price</p><p className="text-[14px] font-medium">${product.buyPrice.toFixed(2)}</p></div>
-                <div><p className="label-text mb-1">Sell Price</p><p className="text-[14px] font-medium">${product.sellPrice.toFixed(2)}</p></div>
-                <div><p className="label-text mb-1">Margin</p><p className="text-[14px] font-medium text-success">${(product.sellPrice - product.buyPrice).toFixed(2)}</p></div>
-              </div>
-            </CardContent>
-          </Card>
+        {/* Variants Tab */}
+        <TabsContent value="variants" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6">
+            {product.variants?.map((variant, vIdx) => (
+              <Card key={variant._id} className="border-none shadow-md overflow-hidden">
+                <div className="bg-muted/30 px-6 py-3 border-b flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-primary/10 text-primary hover:bg-primary/20">#{vIdx + 1}</Badge>
+                    <span className="text-sm font-bold tracking-tight">{variant.sku}</span>
+                  </div>
+                  {variant.barcode && (
+                    <div className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Package className="h-3 w-3" /> {variant.barcode}
+                    </div>
+                  )}
+                </div>
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pricing</p>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex justify-between text-sm">
+                          <span>Buying:</span>
+                          <span className="font-medium">${variant.priceHistory?.[variant.priceHistory.length-1]?.buyingPrice?.toFixed(2) || "0.00"}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Selling:</span>
+                          <span className="font-bold text-primary">${variant.priceHistory?.[variant.priceHistory.length-1]?.sellingPrice?.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-success bg-success/5 p-1 rounded mt-1">
+                          <span>Margin:</span>
+                          <span>${((variant.priceHistory?.[variant.priceHistory.length-1]?.sellingPrice || 0) - (variant.priceHistory?.[variant.priceHistory.length-1]?.buyingPrice || 0)).toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inventory Levels</p>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex justify-between text-sm">
+                          <span>Current Stock:</span>
+                          <span className={`font-bold ${variant.stock <= variant.minStockLevel ? "text-destructive" : ""}`}>{variant.stock}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>Min Level:</span>
+                          <span>{variant.minStockLevel}</span>
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span>Max Level:</span>
+                          <span>{variant.maxStockLevel}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Supplier</p>
+                      <p className="text-sm font-medium">{variant.supplier?.name || "Not assigned"}</p>
+                    </div>
+
+                    <div className="flex items-center justify-end">
+                      <div className="grid grid-cols-2 gap-2">
+                        {variant.images?.slice(0, 4).map((img, i) => (
+                          <div key={i} className="h-12 w-12 rounded border bg-muted overflow-hidden">
+                            <img src={getImageUrl(img)} alt="" className="w-full h-full object-cover" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </TabsContent>
 
-        <TabsContent value="inventory">
-          <Card className="border">
-            <CardHeader className="pb-4"><CardTitle className="card-title">Inventory</CardTitle></CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 gap-x-8">
-                <div><p className="label-text mb-1">Current Stock</p><p className="text-[14px] font-medium">{product.stock}</p></div>
-                <div><p className="label-text mb-1">Min Level</p><p className="text-[14px] font-medium">{product.minLevel}</p></div>
-                <div><p className="label-text mb-1">Shelf Location</p><p className="text-[14px] font-medium">{product.shelfLocation || "—"}</p></div>
-                <div><p className="label-text mb-1">Status</p><Badge variant="secondary" className={`border-0 text-[12px] ${product.stock === 0 ? "bg-destructive/10 text-destructive" : product.stock <= product.minLevel ? "bg-warning/10 text-warning" : "bg-success/10 text-success"}`}>{product.status}</Badge></div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="variants">
-          <Card className="border">
-            <CardHeader className="pb-4 flex flex-row items-center justify-between">
-              <CardTitle className="card-title">Variants</CardTitle>
-              <Button size="sm" onClick={() => setVariantOpen(true)}><Plus className="h-4 w-4 mr-1"/>Add Variant</Button>
+        {/* Activity Logs Tab */}
+        <TabsContent value="history" className="space-y-6">
+          <Card className="border-none shadow-md">
+            <CardHeader className="pb-4 border-b">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                <History className="h-5 w-5 text-primary" /> Stock Movement History
+              </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              {(product.variants || []).length === 0 ? (<p className="text-[14px] text-muted-foreground p-6 text-center">No variants yet.</p>) : (<table className="w-full">
-                  <thead><tr className="border-b bg-muted/50">
-                    <th className="label-text text-left p-3 pl-6">Type</th>
-                    <th className="label-text text-left p-3">Value</th>
-                    <th className="label-text text-left p-3">Barcode</th>
-                    <th className="label-text text-right p-3">Price</th>
-                    <th className="label-text text-right p-3">Stock</th>
-                    <th className="label-text text-right p-3 pr-6">Actions</th>
-                  </tr></thead>
-                  <tbody>
-                    {(product.variants || []).map((v) => (<tr key={v.id} className="border-b last:border-0 hover:bg-muted/30">
-                        <td className="p-3 pl-6 text-[14px] capitalize">{v.type}</td>
-                        <td className="p-3 text-[14px] font-medium">{v.value}</td>
-                        <td className="p-3 text-[14px] text-muted-foreground">{v.barcode || "—"}</td>
-                        <td className="p-3 text-[14px] text-right">${v.price.toFixed(2)}</td>
-                        <td className="p-3 text-[14px] text-right">{v.stock}</td>
-                        <td className="p-3 pr-6 text-right">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-destructive" onClick={() => deleteVariant(v.id)}><Trash2 className="h-4 w-4"/></Button>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/50 text-muted-foreground border-b">
+                      <th className="px-6 py-3 text-left font-semibold">Date</th>
+                      <th className="px-6 py-3 text-left font-semibold">SKU</th>
+                      <th className="px-6 py-3 text-left font-semibold">Type</th>
+                      <th className="px-6 py-3 text-right font-semibold">Change</th>
+                      <th className="px-6 py-3 text-left font-semibold">Reason</th>
+                      <th className="px-6 py-3 text-left font-semibold">User</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {product.variants?.flatMap(v => v.stockHistory?.map(log => ({ ...log, sku: v.sku }))).sort((a, b) => new Date(b.date) - new Date(a.date)).map((log, i) => (
+                      <tr key={i} className="hover:bg-muted/20 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap text-muted-foreground">
+                          {format(new Date(log.date), "MMM d, yyyy HH:mm")}
                         </td>
-                      </tr>))}
+                        <td className="px-6 py-4 font-medium">{log.sku}</td>
+                        <td className="px-6 py-4">
+                          <Badge variant="outline" className="capitalize">
+                            {log.type.toLowerCase().replace('_', ' ')}
+                          </Badge>
+                        </td>
+                        <td className={`px-6 py-4 text-right font-bold ${log.change > 0 ? "text-success" : "text-destructive"}`}>
+                          {log.change > 0 ? `+${log.change}` : log.change}
+                        </td>
+                        <td className="px-6 py-4 text-muted-foreground max-w-xs truncate">
+                          {log.reason}
+                        </td>
+                        <td className="px-6 py-4 text-muted-foreground">
+                          {log.performedBy?.firstName} {log.performedBy?.lastName}
+                        </td>
+                      </tr>
+                    ))}
+                    {(!product.variants || product.variants.every(v => !v.stockHistory?.length)) && (
+                      <tr>
+                        <td colSpan="6" className="px-6 py-12 text-center text-muted-foreground italic">
+                          No stock movement history found for this product.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
-                </table>)}
-            </CardContent>
-          </Card>
-          <Dialog open={variantOpen} onOpenChange={setVariantOpen}>
-            <DialogContent className="sm:max-w-120">
-              <DialogHeader><DialogTitle className="text-[18px]">Add Variant</DialogTitle></DialogHeader>
-              <div className="space-y-4 py-4">
-                <FormField label="Variant Type" required fieldType="select" placeholder="Select type" value={variantForm.type} onChange={setVF("type")} options={variantTypes}/>
-                <FormField label="Variant Value" required placeholder="e.g. Red, Large, Hardcover" value={variantForm.value} onChange={setVF("value")}/>
-                <FormField label="Barcode" placeholder="Scan or enter barcode" value={variantForm.barcode} onChange={setVF("barcode")}/>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label="Price" type="number" placeholder="0.00" value={variantForm.price} onChange={setVF("price")}/>
-                  <FormField label="Stock" type="number" placeholder="0" value={variantForm.stock} onChange={setVF("stock")}/>
-                </div>
+                </table>
               </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setVariantOpen(false)}>Cancel</Button>
-                <Button onClick={addVariant}>Save Variant</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </TabsContent>
-
-        <TabsContent value="price-history">
-          <Card className="border">
-            <CardHeader className="pb-4"><CardTitle className="card-title">Price History</CardTitle></CardHeader>
-            <CardContent className="p-0">
-              {(product.priceHistory || []).length === 0 ? (<p className="text-[14px] text-muted-foreground p-6 text-center">No price changes recorded.</p>) : (<table className="w-full">
-                  <thead><tr className="border-b bg-muted/50">
-                    <th className="label-text text-left p-3 pl-6">Date</th>
-                    <th className="label-text text-right p-3">Price</th>
-                    <th className="label-text text-left p-3 pr-6">Changed By</th>
-                  </tr></thead>
-                  <tbody>
-                    {(product.priceHistory || []).map((entry, i) => (<tr key={i} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-                        <td className="p-3 pl-6 text-[14px] text-foreground">{entry.date}</td>
-                        <td className="p-3 text-[14px] text-right font-medium">${entry.price.toFixed(2)}</td>
-                        <td className="p-3 pr-6 text-[14px] text-muted-foreground">{entry.changedBy}</td>
-                      </tr>))}
-                  </tbody>
-                </table>)}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
-    </div>);
+    </div>
+  );
 };
+
 export default ProductDetails;
