@@ -12,13 +12,16 @@ export const useCreateSale = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(['sales']);
     },
+    onError: (error) => {
+      toast.error(error.response?.data?.message || 'Failed to create sale');
+    },
   });
 };
 
 
 export const useGetSalesHistory = (params = {}) => {
   return useQuery({
-    queryKey: ['sales', 'history', params],
+    queryKey: ['sales', 'history', JSON.stringify(params)],
     queryFn: async () => {
       const response = await api.get('/sales/history', { params });
       return response.data;
