@@ -139,6 +139,36 @@ For every module integration, follow these 5 steps:
 
 ---
 
+## 🖼️ Image Upload & Fetch System
+
+### Backend (Multer + Static Files)
+- Images are uploaded via Multer middleware to `uploads/` directory
+- Backend serves static files at `/api/uploads` (configured in `server.js`)
+- Image paths stored in DB as: `uploads/brands/filename.ext`
+
+### Frontend (Image Display)
+- Use the `getImageUrl(path)` helper from `@/lib/utils.js`:
+
+```javascript
+import { getImageUrl } from "@/lib/utils";
+
+// Usage in components
+<img src={getImageUrl(brand.logo)} alt={brand.name} />
+```
+
+**How `getImageUrl` works:**
+- If path is already a full URL → returns as-is
+- If path is relative (e.g., `uploads/brands/image.jpg`) → prepends `VITE_BACKEND_URL`
+- Returns `null` if path is empty/falsy
+
+### Environment Variables
+```
+# Frontend (.env)
+VITE_BACKEND_URL=http://localhost:3000/api
+```
+
+---
+
 ## Operational Guidelines
 
 ### ✅ Do
@@ -146,8 +176,11 @@ For every module integration, follow these 5 steps:
 - Use **Debouncing** (500ms) on all Search inputs.
 - Keep **Modals for short forms** (Categories, Brands, Stock Adjust).
 - Keep **Full Pages for long forms** (Product, Purchase, Customer).
+- Use `getImageUrl()` for all image displays in frontend.
+- Handle image load errors gracefully with `onError` fallback.
 
 ### ❌ Don't
-- Never hardcode the Backend URL; use `VITE_API_URL`.
+- Never hardcode the Backend URL; use `VITE_BACKEND_URL`.
 - Do not store raw sensitive info in `activityLog` details.
 - Avoid circular navigation; use the Sidebar for main module switching.
+- Don't use `VITE_API_URL` - it's outdated, use `VITE_BACKEND_URL`.

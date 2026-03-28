@@ -7,14 +7,10 @@ const { createSupplierSchema, updateSupplierSchema } = require('../validation/su
 const generateSupplierCode = async () => {
     const counter = await Counter.findOneAndUpdate(
         { id: 'supplier_code' },
-        [
-            {
-                $set: {
-                    seq: { $add: [{ $ifNull: ["$seq", 0] }, 1] },
-                    lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '')
-                }
-            }
-        ],
+        {
+            $inc: { seq: 1 },
+            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }       
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
@@ -77,20 +73,19 @@ exports.getAllSuppliers = async (req, res, next) => {
       query.status = status;
     }
 
-    let suppliers = await Supplier.find(query)
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { supplier_code: { $regex: search, $options: 'i' } },
+        { contactPerson: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+        { phone: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const suppliers = await Supplier.find(query)
       .populate('createdBy', 'firstName lastName')
       .sort({ name: 1 });
-
-    if (search) {
-      const searchRegex = new RegExp(search, 'i');
-      suppliers = suppliers.filter(s => 
-        searchRegex.test(s.name) || 
-        searchRegex.test(s.supplier_code) || 
-        searchRegex.test(s.contactPerson) ||
-        searchRegex.test(s.email) ||
-        searchRegex.test(s.address?.city)
-      );
-    }
 
     res.status(200).json({
       success: true,

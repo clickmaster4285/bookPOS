@@ -8,14 +8,10 @@ const { deleteFile } = require('../utils/file.utils');
 const generateBrandCode = async () => {
     const counter = await Counter.findOneAndUpdate(
         { id: 'brand_code' },
-        [
-            {
-                $set: {
-                    seq: { $add: [{ $ifNull: ["$seq", 0] }, 1] },
-                    lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '')
-                }
-            }
-        ],
+        {
+            $inc: { seq: 1 },
+            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 

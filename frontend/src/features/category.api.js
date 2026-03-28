@@ -2,7 +2,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
 const categoryAPI = {
-  getAllCategories: () => api.get('/categories'),
+  getAllCategories: (params = {}) => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    return api.get(`/categories${queryString ? `?${queryString}` : ''}`);
+  },
   getCategoryById: (id) => api.get(`/categories/${id}`),
   createCategory: (categoryData) => api.post('/categories', categoryData),
   updateCategory: (id, categoryData) => api.put(`/categories/${id}`, categoryData),
@@ -17,11 +23,11 @@ const categoryKeys = {
 };
 
 
-export const useGetAllCategories = (options) => {
+export const useGetAllCategories = (params = {}, options = {}) => {
   return useQuery({
-    queryKey: categoryKeys.lists(),
+    queryKey: [...categoryKeys.lists(), params],
     queryFn: async () => {
-      const response = await categoryAPI.getAllCategories();
+      const response = await categoryAPI.getAllCategories(params);
       return response.data;
     },
     staleTime: 60 * 1000,

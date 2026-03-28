@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { Plus, Search, Tag, MoreHorizontal, Edit, Trash2, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,41 +9,68 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import EmptyState from "@/components/EmptyState";
 import { toast } from "sonner";
-
-// Mock data for initial development
-const MOCK_CATEGORIES = [
-  { _id: "1", name: "Fiction", status: "Active" },
-  { _id: "2", name: "Non-Fiction", status: "Active" },
-  { _id: "3", name: "Stationery", status: "Active" },
-  { _id: "4", name: "Magazines", status: "Inactive" },
-  { _id: "5", name: "Educational", status: "Active" },
-];
+import { useGetAllCategories, useDeleteCategory } from "@/features/category.api";
+import CategoryModal from "./CategoryModal";
 
 const Categories = () => {
   const [searchTerm, setSearchTerm] = useState("");
-  const [categories, setCategories] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
 
-  useEffect(() => {
-    // Simulate API fetch
-    const timer = setTimeout(() => {
-      setCategories(MOCK_CATEGORIES);
-      setIsLoading(false);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const filteredCategories = categories.filter((category) =>
-    category.name.toLowerCase().includes(searchTerm.toLowerCase())
+  // Fetch categories with filters
+  const { data: categoriesData, isLoading } = useGetAllCategories(
+    { search: searchTerm }
   );
 
-  const handleDelete = (id) => {
+  const deleteMutation = useDeleteCategory();
+
+  const categories = useMemo(() => {
+    return categoriesData?.data || [];
+  }, [categoriesData]);
+
+  // Filter categories client-side for status filter
+  const filteredCategories = useMemo(() => {
+    if (statusFilter === "all") return categories;
+    const isActive = statusFilter === "ACTIVE";
+    return categories.filter(cat => cat.isActive === isActive);
+  }, [categories, statusFilter]);
+
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this category?")) {
-      setCategories(categories.filter(c => c._id !== id));
-      toast.success("Category deleted successfully (mock)");
+      try {
+        await deleteMutation.mutateAsync(id);
+        toast.success("Category deleted successfully.");
+      } catch (err) {
+        toast.error("Delete Failed", {
+          description: err.response?.data?.message || "Could not delete category.",
+        });
+      }
     }
+  };
+
+  const handleEdit = (category) => {
+    setEditingCategory(category);
+    setIsModalOpen(true);
+  };
+
+  const handleAdd = () => {
+    setEditingCategory(null);
+    setIsModalOpen(true);
+  };
+
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setEditingCategory(null);
   };
 
   return (
@@ -53,15 +80,18 @@ const Categories = () => {
           <h1 className="page-title text-3xl font-bold tracking-tight">Categories</h1>
           <p className="text-muted-foreground mt-1">Manage product categories and organization.</p>
         </div>
-        <Button className="flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all">
+        <Button
+          className="flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all"
+          onClick={handleAdd}
+        >
           <Plus className="h-4 w-4" />
           Add Category
         </Button>
       </div>
 
       <Card className="p-4 border-none shadow-md bg-white/50 backdrop-blur-sm">
-        <div className="flex items-center gap-4">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+          <div className="relative flex-1 max-w-sm w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search categories..."
@@ -70,6 +100,16 @@ const Categories = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full md:w-45 h-11">
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="ACTIVE">Active</SelectItem>
+              <SelectItem value="INACTIVE">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </Card>
 
@@ -89,14 +129,22 @@ const Categories = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-lg leading-none">{category.name}</h3>
+                  {category.category_code && (
+                    <p className="text-xs text-muted-foreground mt-1">{category.category_code}</p>
+                  )}
                   <div className="flex items-center gap-2 mt-2">
-                    {category.status === "Active" ? (
+                    {category.isActive ? (
                       <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
                         <CheckCircle2 className="h-2.5 w-2.5" /> Active
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
                         <XCircle className="h-2.5 w-2.5" /> Inactive
+                      </span>
+                    )}
+                    {category.category_type && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                        {category.category_type}
                       </span>
                     )}
                   </div>
@@ -109,10 +157,13 @@ const Categories = () => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-40 p-1">
-                  <DropdownMenuItem className="flex items-center gap-2 py-2 rounded-lg cursor-pointer">
+                  <DropdownMenuItem
+                    className="flex items-center gap-2 py-2 rounded-lg cursor-pointer"
+                    onClick={() => handleEdit(category)}
+                  >
                     <Edit className="h-4 w-4" /> Edit
                   </DropdownMenuItem>
-                  <DropdownMenuItem 
+                  <DropdownMenuItem
                     className="flex items-center gap-2 py-2 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                     onClick={() => handleDelete(category._id)}
                   >
@@ -129,9 +180,16 @@ const Categories = () => {
           title="No categories found"
           description="Try adjusting your search or add a new category to get started."
           actionText="Add Category"
-          onAction={() => {}}
+          onAction={handleAdd}
         />
       )}
+
+      {/* Category Modal */}
+      <CategoryModal
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+        categoryData={editingCategory}
+      />
     </div>
   );
 };

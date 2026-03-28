@@ -7,14 +7,10 @@ const { createCategorySchema, updateCategorySchema } = require('../validation/ca
 const generateCategoryCode = async () => {
     const counter = await Counter.findOneAndUpdate(
         { id: 'category_code' },
-        [
-            {
-                $set: {
-                    seq: { $add: [{ $ifNull: ["$seq", 0] }, 1] },
-                    lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '')
-                }
-            }
-        ],
+        {
+            $inc: { seq: 1 },
+            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }       
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
@@ -65,7 +61,7 @@ exports.createCategory = async (req, res, next) => {
 // Get all categories
 exports.getAllCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find({})
+    const categories = await Category.find({ isDeleted: false })
       .populate('createdBy', 'firstName lastName')
       .sort({ name: 1 });
       

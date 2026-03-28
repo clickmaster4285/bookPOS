@@ -1,16 +1,13 @@
 // frontend/hooks/useBrandHook.js
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { usePermissions } from './usePermissions';
 import {
   useCreateBrand,
   useUpdateBrand,
-  useGetBrandById,
   useDeleteBrand,
 } from '@/features/brand.api';
 
 export const useBrandHook = (initialBrandData = null) => {
-  const { inventory } = usePermissions();
   const isEditMode = !!initialBrandData?._id;
 
   const createBrandMutation = useCreateBrand();
@@ -20,21 +17,43 @@ export const useBrandHook = (initialBrandData = null) => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    isActive: true,
+    origin: '',
+    website: '',
+    status: 'ACTIVE',
   });
+
+  // Map form data to API format (convert status to API format)
+  const toAPIData = useCallback((data) => {
+    return {
+      ...data,
+      status: data.status === true || data.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+    };
+  }, []);
+
+  // Map API data to form format (convert status to form format)
+  const toFormData = useCallback((data) => {
+    return {
+      ...data,
+      status: data.status === 'ACTIVE',
+    };
+  }, []);
 
   useEffect(() => {
     if (initialBrandData) {
       setFormData({
-        name: initialBrandData.name,
+        name: initialBrandData.name || '',
         description: initialBrandData.description || '',
-        isActive: initialBrandData.isActive,
+        origin: initialBrandData.origin || '',
+        website: initialBrandData.website || '',
+        status: initialBrandData.status === 'ACTIVE',
       });
     } else {
       setFormData({
         name: '',
         description: '',
-        isActive: true,
+        origin: '',
+        website: '',
+        status: true,
       });
     }
   }, [initialBrandData]);
@@ -44,34 +63,26 @@ export const useBrandHook = (initialBrandData = null) => {
   }, []);
 
   const handleSave = useCallback(async (onSuccessCallback) => {
-    const hasPermission = isEditMode ? inventory.brands.update : inventory.brands.create;
-    
-    if (!hasPermission) {
-      toast.error('Permission Denied', {
-        description: `You do not have permission to ${isEditMode ? 'update' : 'create'} brands.`,
-      });
-      return;
-    }
-
     const toastId = toast.loading(isEditMode ? 'Saving brand...' : 'Creating brand...');
+    const apiData = toAPIData(formData);
 
     try {
       if (isEditMode) {
-        await updateBrandMutation.mutateAsync({ id: initialBrandData._id, brandData: formData });
+        await updateBrandMutation.mutateAsync({ id: initialBrandData._id, brandData: apiData });
         toast.success('Brand updated successfully.', { id: toastId });
       } else {
-        await createBrandMutation.mutateAsync(formData);
+        await createBrandMutation.mutateAsync(apiData);
         toast.success('Brand created successfully.', { id: toastId });
       }
       onSuccessCallback();
     } catch (err) {
       toast.error('Operation Failed', {
         id: toastId,
-        description: err.message || 'An unexpected error occurred.',
+        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
       });
       throw err;
     }
-  }, [isEditMode, formData, initialBrandData, createBrandMutation, updateBrandMutation, inventory.brands]);
+  }, [isEditMode, formData, initialBrandData, createBrandMutation, updateBrandMutation, toAPIData]);
 
   return {
     formData,
@@ -81,5 +92,6 @@ export const useBrandHook = (initialBrandData = null) => {
     updateBrandMutation,
     deleteBrandMutation,
     isEditMode,
+    toFormData,
   };
 };

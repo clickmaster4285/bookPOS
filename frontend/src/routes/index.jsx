@@ -71,6 +71,7 @@ const AppRoutes = () => {
       {/* Product Module */}
       <Route path="/products" element={<ProtectedRoute><Layout><Products /></Layout></ProtectedRoute>} />
       <Route path="/products/new" element={<ProtectedRoute><Layout><ProductForm /></Layout></ProtectedRoute>} />
+      <Route path="/products/edit/:id" element={<ProtectedRoute><Layout><ProductForm /></Layout></ProtectedRoute>} />
       <Route path="/products/:id" element={<ProtectedRoute><Layout><ProductDetails /></Layout></ProtectedRoute>} />
       <Route path="/inventory" element={<ProtectedRoute><Layout><Inventory /></Layout></ProtectedRoute>} />
       <Route path="/price-history" element={<ProtectedRoute><Layout><PriceHistory /></Layout></ProtectedRoute>} />

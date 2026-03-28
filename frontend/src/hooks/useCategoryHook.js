@@ -1,16 +1,13 @@
 // frontend/hooks/useCategoryHook.js
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { usePermissions } from './usePermissions';
 import {
   useCreateCategory,
   useUpdateCategory,
-  useGetCategoryById,
   useDeleteCategory,
 } from '@/features/category.api';
 
 export const useCategoryHook = (initialCategoryData = null) => {
-  const { inventory } = usePermissions();
   const isEditMode = !!initialCategoryData?._id;
 
   const createCategoryMutation = useCreateCategory();
@@ -20,20 +17,23 @@ export const useCategoryHook = (initialCategoryData = null) => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    category_type: 'PHYSICAL',
     isActive: true,
   });
 
   useEffect(() => {
     if (initialCategoryData) {
       setFormData({
-        name: initialCategoryData.name,
+        name: initialCategoryData.name || '',
         description: initialCategoryData.description || '',
-        isActive: initialCategoryData.isActive,
+        category_type: initialCategoryData.category_type || 'PHYSICAL',
+        isActive: initialCategoryData.isActive ?? true,
       });
     } else {
       setFormData({
         name: '',
         description: '',
+        category_type: 'PHYSICAL',
         isActive: true,
       });
     }
@@ -44,37 +44,32 @@ export const useCategoryHook = (initialCategoryData = null) => {
   }, []);
 
   const handleSave = useCallback(async (onSuccessCallback) => {
-    const hasPermission = isEditMode ? inventory.categories.update : inventory.categories.create;
-    
-    if (!hasPermission) {
-      toast.error('Permission Denied', {
-        description: `You do not have permission to ${isEditMode ? 'update' : 'create'} categories.`,
-      });
-      return;
-    }
-
     const toastId = toast.loading(isEditMode ? 'Saving category...' : 'Creating category...');
 
     try {
       if (isEditMode) {
-        await updateCategoryMutation.mutateAsync({ id: initialCategoryData._id, categoryData: formData });
+        await updateCategoryMutation.mutateAsync({ 
+          id: initialCategoryData._id, 
+          categoryData: formData 
+        });
         toast.success('Category updated successfully.', { id: toastId });
       } else {
         await createCategoryMutation.mutateAsync(formData);
         toast.success('Category created successfully.', { id: toastId });
       }
-      onSuccessCallback();
+      if (onSuccessCallback) onSuccessCallback();
     } catch (err) {
       toast.error('Operation Failed', {
         id: toastId,
-        description: err.message || 'An unexpected error occurred.',
+        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
       });
       throw err;
     }
-  }, [isEditMode, formData, initialCategoryData, createCategoryMutation, updateCategoryMutation, inventory.categories]);
+  }, [isEditMode, formData, initialCategoryData, createCategoryMutation, updateCategoryMutation]);
 
   return {
     formData,
+    setFormData,
     updateFormField,
     handleSave,
     createCategoryMutation,
