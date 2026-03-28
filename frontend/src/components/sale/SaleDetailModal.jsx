@@ -11,42 +11,53 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
   const cancelMutation = useCancelSale();
 
   const handleCancel = async () => {
-    if (window.confirm("Are you sure you want to cancel this sale?")) {
-      try {
-        await cancelMutation.mutateAsync(saleId);
-        onOpenChange(false);
-        onCancelled?.();
-      } catch (err) {
-        // Error handled in hook
-      }
+    if (!sale?._id) return;
+    if (!window.confirm("Are you sure you want to cancel this sale? Stock will be restored.")) return;
+
+    try {
+      await cancelMutation.mutateAsync(sale._id);
+      toast.success("Sale cancelled successfully");
+      onClose();
+    } catch (err) {
+      toast.error(err.message || "Failed to cancel sale");
     }
   };
 
   const handlePrint = () => {
-    const printContent = document.getElementById("receipt-print-area");
-    if (!printContent) return;
+    try {
+      const printContent = document.getElementById("receipt-print-area");
+      if (!printContent) {
+        toast.error("Unable to find print content");
+        return;
+      }
 
-    const printWindow = window.open("", "_blank", "width=400,height=600");
-    if (!printWindow) return;
+      const printWindow = window.open("", "_blank", "width=400,height=600");
+      if (!printWindow) {
+        toast.error("Unable to open print window. Please allow popups.");
+        return;
+      }
 
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Receipt - ${sale?.billNumber}</title>
-          <style>
-            body { font-family: monospace; font-size: 12px; margin: 0; padding: 10px; }
-            @media print { body { margin: 0; padding: 5px; } }
-          </style>
-        </head>
-        <body>${printContent.innerHTML}</body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 250);
+      printWindow.document.write(`
+        <html>
+          <head>
+            <title>Receipt - ${sale?.billNumber}</title>
+            <style>
+              body { font-family: monospace; font-size: 12px; margin: 0; padding: 10px; }
+              @media print { body { margin: 0; padding: 5px; } }
+            </style>
+          </head>
+          <body>${printContent.innerHTML}</body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 250);
+    } catch (err) {
+      toast.error("Failed to print receipt");
+    }
   };
 
   const getStatusBadge = (status) => {

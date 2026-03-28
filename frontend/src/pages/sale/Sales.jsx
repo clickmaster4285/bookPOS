@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import { useGetSalesHistory, useCancelSale, exportSalesToCSV } from "@/features/sale.api";
 import SaleDetailModal from "@/components/sale/SaleDetailModal";
 
@@ -56,7 +57,7 @@ const Sales = () => {
         endDate: endDate || undefined,
       });
     } catch (err) {
-      // Error handled in export function
+      toast.error("Failed to export sales data");
     }
   };
 
