@@ -1,6 +1,8 @@
 import React from 'react';
 
 const ReceiptPrint = ({ sale, settings }) => {
+  if (!sale) return null;
+
   const {
     shopName = 'BookStore POS',
     address = '123 Main Street',
@@ -28,7 +30,7 @@ const ReceiptPrint = ({ sale, settings }) => {
 
       {/* Items */}
       {sale.items?.map((item, idx) => (
-        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div key={`${item.productName}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span>
             {item.productName} x{item.quantity}
             {item.discountPercent > 0 && (
