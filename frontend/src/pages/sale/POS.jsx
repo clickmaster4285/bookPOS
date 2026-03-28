@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCreateSale } from "@/features/sale.api";
 import { useGetAllProducts } from "@/features/product.api";
@@ -50,7 +50,8 @@ const POS = () => {
   const [cashReceived, setCashReceived] = useState("");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
 
-  const receiptRef = useRef(null);
+  // Loading state for sale mutation
+  const isSaleProcessing = createSaleMutation.isPending;
 
   // Load held bills from localStorage on mount
   useEffect(() => {
@@ -58,15 +59,15 @@ const POS = () => {
   }, []);
 
   // Get categories from API products
-  const categories = ["All", ...new Set(products.map((p) => p.category?.name || "Uncategorized").filter(Boolean))];
+  const categories = useMemo(() => ["All", ...new Set(products.map((p) => p.category?.name || "Uncategorized").filter(Boolean))], [products]);
 
   // Filter products
-  const filtered = products.filter((p) => {
+  const filtered = useMemo(() => products.filter((p) => {
     const categoryMatch = activeCategory === "All" || p.category?.name === activeCategory;
     const searchMatch = p.name?.toLowerCase().includes(search.toLowerCase()) ||
       p.barcode?.toLowerCase().includes(search.toLowerCase());
     return categoryMatch && searchMatch;
-  });
+  }), [products, activeCategory, search]);
 
   // Reset selected index when filter changes
   useEffect(() => {
@@ -129,11 +130,11 @@ const POS = () => {
 
   const removeItem = (id, variantId) => setCart((prev) => prev.filter((i) => !(i.productId === id && i.variantId === variantId)));
 
-  const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const subtotal = useMemo(() => cart.reduce((sum, i) => sum + i.price * i.quantity, 0), [cart]);
   const cartDiscPct = parseFloat(cartDiscountPercent) || 0;
   const cartDiscountAmt = subtotal * (cartDiscPct / 100) + (couponApplied?.discount || 0);
-  const taxTotal = cart.reduce((sum, i) => sum + (i.price * i.quantity * (i.taxRate / 100)), 0);
-  const total = subtotal - cartDiscountAmt + taxTotal;
+  const taxTotal = useMemo(() => cart.reduce((sum, i) => sum + (i.price * i.quantity * (i.taxRate / 100)), 0), [cart]);
+  const total = useMemo(() => subtotal - cartDiscountAmt + taxTotal, [subtotal, cartDiscountAmt, taxTotal]);
 
   // Quick amount buttons
   const quickAmounts = [5, 10, 20, 50, 100];
@@ -323,8 +324,8 @@ const POS = () => {
         e.preventDefault();
         setSelectedProductIndex(prev => Math.max(prev - 1, 0));
       }
-      // Enter to add selected product
-      if (e.key === 'Enter' && filtered.length > 0 && !paymentOpen && !holdOpen && !loadHeldOpen && !receiptOpen) {
+      // Enter to add selected product (but not when in input fields)
+      if (e.key === 'Enter' && filtered.length > 0 && !e.target.closest('input[type="text"]') && !paymentOpen && !holdOpen && !loadHeldOpen && !receiptOpen) {
         e.preventDefault();
         addToCart(filtered[selectedProductIndex]);
       }
