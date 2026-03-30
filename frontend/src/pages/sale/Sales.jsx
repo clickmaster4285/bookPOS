@@ -7,8 +7,10 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useGetSalesHistory, useCancelSale, exportSalesToCSV } from "@/features/sale.api";
 import SaleDetailModal from "@/components/sale/SaleDetailModal";
+import { useSettings } from "@/hooks/useSettings";
 
 const Sales = () => {
+  const { formatCurrency } = useSettings();
   const [search, setSearch] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -27,27 +29,16 @@ const Sales = () => {
     limit,
   });
 
-  const sales = useMemo(() => salesData?.sales || [], [salesData]);
+  const sales = useMemo(() => salesData?.data || [], [salesData]);
   const pagination = useMemo(
     () => salesData?.pagination || { total: 0, page: 1, limit: 20, totalPages: 1 },
     [salesData]
   );
 
-  // Calculate stats from fetched data
+  // Use backend provided stats
   const stats = useMemo(() => {
-    const allSales = salesData?.allSales || sales || [];
-    const totalSales = allSales.length;
-    const totalCollection = allSales
-      .filter((s) => s.status === "COMPLETED")
-      .reduce((sum, s) => sum + parseFloat(s.finalAmount || 0), 0);
-    const totalTax = allSales.reduce((sum, s) => sum + parseFloat(s.totalTax || 0), 0);
-    const totalItems = allSales.reduce(
-      (sum, s) => sum + (s.items?.length || 0),
-      0
-    );
-
-    return { totalSales, totalCollection, totalTax, totalItems };
-  }, [salesData, sales]);
+    return salesData?.stats || { totalCollection: 0, totalSales: 0, totalItems: 0, totalTax: 0, totalDiscount: 0 };
+  }, [salesData]);
 
   const handleExport = async () => {
     try {
@@ -66,8 +57,14 @@ const Sales = () => {
     setDetailModalOpen(true);
   };
 
-  const formatCurrency = (amount) => {
-    return `$${parseFloat(amount || 0).toFixed(2)}`;
+  const getPaymentMethodLabel = (method) => {
+    const map = {
+      'CASH': 'Cash',
+      'CARD': 'Card',
+      'ONLINE_TRANSFER': 'Online',
+      'OTHER': 'Other'
+    };
+    return map[method] || method;
   };
 
   const getStatusBadge = (status) => {
@@ -135,7 +132,7 @@ const Sales = () => {
       <Card className="border">
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-3 items-end">
-            <div className="flex-1 min-w-[200px]">
+            <div className="flex-1 min-w-50">
               <label className="text-[12px] text-muted-foreground mb-1 block">
                 Search by Bill #
               </label>
@@ -152,7 +149,7 @@ const Sales = () => {
                 />
               </div>
             </div>
-            <div className="w-[140px]">
+            <div className="w-35">
               <label className="text-[12px] text-muted-foreground mb-1 block">
                 Start Date
               </label>
@@ -165,7 +162,7 @@ const Sales = () => {
                 }}
               />
             </div>
-            <div className="w-[140px]">
+            <div className="w-35">
               <label className="text-[12px] text-muted-foreground mb-1 block">
                 End Date
               </label>
@@ -234,7 +231,7 @@ const Sales = () => {
                       {formatCurrency(s.finalAmount)}
                     </td>
                     <td className="p-3 text-[14px] text-muted-foreground">
-                      {s.paymentMethod}
+                      {getPaymentMethodLabel(s.paymentMethod)}
                     </td>
                     <td className="p-3">{getStatusBadge(s.status)}</td>
                     <td className="p-3 pr-6">

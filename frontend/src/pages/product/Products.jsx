@@ -52,7 +52,7 @@ const Products = () => {
   const { data: stats } = useGetProductStats();
   const deleteMutation = useDeleteProduct();
 
-  const products = useMemo(() => productsData?.products || [], [productsData]);
+  const products = useMemo(() => productsData?.data || [], [productsData]);
 
   // Client-side stock filtering for now if not supported by backend
   const filteredProducts = useMemo(() => {
@@ -218,12 +218,12 @@ const Products = () => {
                         
                         return (
                           <tr key={p._id} className="hover:bg-muted/10 transition-colors">
-                            <td className="p-4 pl-6">
+                            <td className="pl-6">
                               <ProductImage 
                                 src={getImageUrl(p.variants?.[0]?.images?.[0])} 
                                 alt={p.productName} 
                                 size="sm" 
-                                className="rounded-lg border shadow-sm"
+                                className="rounded-sm border shadow-sm"
                               />
                             </td>
                             <td className="p-4">

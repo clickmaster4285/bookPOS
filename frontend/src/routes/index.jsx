@@ -29,10 +29,6 @@ import Sales from '@/pages/sale/Sales';
 // Return Pages
 import Returns from '@/pages/return/Returns';
 
-// Purchase Pages
-import Purchases from '@/pages/purchase/Purchases';
-import PurchaseForm from '@/pages/purchase/PurchaseForm';
-
 // Bundle Pages
 import Bundles from '@/pages/bundle/Bundles';
 import BundleForm from '@/pages/bundle/BundleForm';
@@ -87,10 +83,6 @@ const AppRoutes = () => {
 
       {/* Return Module */}
       <Route path="/returns" element={<ProtectedRoute><Layout><Returns /></Layout></ProtectedRoute>} />
-
-      {/* Purchase Module */}
-      <Route path="/purchases" element={<ProtectedRoute><Layout><Purchases /></Layout></ProtectedRoute>} />
-      <Route path="/purchases/new" element={<ProtectedRoute><Layout><PurchaseForm /></Layout></ProtectedRoute>} />
 
       {/* Bundle Module */}
       <Route path="/bundles" element={<ProtectedRoute><Layout><Bundles /></Layout></ProtectedRoute>} />

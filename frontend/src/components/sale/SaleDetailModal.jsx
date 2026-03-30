@@ -5,8 +5,10 @@ import { Printer, X, Trash2 } from "lucide-react";
 import ReceiptPrint from "@/components/receipt/ReceiptPrint";
 import { useGetSaleDetail, useCancelSale } from "@/features/sale.api";
 import { toast } from "sonner";
+import { useSettings } from "@/hooks/useSettings";
 
 const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
+  const { formatCurrency } = useSettings();
   const { data: sale, isLoading } = useGetSaleDetail(saleId);
   const cancelMutation = useCancelSale();
 
@@ -17,7 +19,8 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
     try {
       await cancelMutation.mutateAsync(sale._id);
       toast.success("Sale cancelled successfully");
-      onClose();
+      onOpenChange(false);
+      if (onCancelled) onCancelled();
     } catch (err) {
       toast.error(err.message || "Failed to cancel sale");
     }
@@ -82,8 +85,14 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
     );
   };
 
-  const formatCurrency = (amount) => {
-    return `$${parseFloat(amount || 0).toFixed(2)}`;
+  const getPaymentMethodLabel = (method) => {
+    const map = {
+      'CASH': 'Cash',
+      'CARD': 'Card',
+      'ONLINE_TRANSFER': 'Online',
+      'OTHER': 'Other'
+    };
+    return map[method] || method;
   };
 
   return (
@@ -118,7 +127,9 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
               </div>
               <div>
                 <p className="text-muted-foreground">Cashier</p>
-                <p className="font-medium">{sale.cashierName || "Unknown"}</p>
+                <p className="font-medium">
+                  {sale.cashier?.firstName ? `${sale.cashier.firstName} ${sale.cashier.lastName || ''}` : "Unknown"}
+                </p>
               </div>
             </div>
 
@@ -185,7 +196,7 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
             {/* Payment Method */}
             <div className="border-t pt-3">
               <p className="text-[13px] text-muted-foreground">Payment Method</p>
-              <p className="font-medium">{sale.paymentMethod || "N/A"}</p>
+              <p className="font-medium">{getPaymentMethodLabel(sale.paymentMethod) || "N/A"}</p>
             </div>
 
             {/* Hidden Receipt Print Area */}

@@ -38,7 +38,6 @@ const navItems = [
   { title: "Products & Inventory", url: "/products", icon: Package },
   { title: "Categories", url: "/categories", icon: Tag },
   { title: "Brands", url: "/brands", icon: Bookmark },
-  { title: "Purchases / Restocking", url: "/purchases", icon: Truck },
   { title: "Suppliers", url: "/suppliers", icon: Users2 },
   { title: "Customers", url: "/customers", icon: UserCircle },
   { title: "Sales", url: "/sales", icon: Receipt },
@@ -85,7 +84,7 @@ export default function AppSidebar() {
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild tooltip={item.title}>
-                    <NavLink to={item.url} end={item.url === "/"}>
+                    <NavLink to={item.url}>
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
                     </NavLink>

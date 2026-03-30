@@ -2,7 +2,7 @@ import { NavLink as RouterNavLink } from "react-router-dom";
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
-const NavLink = forwardRef(({ className, activeClassName, ...props }, ref) => {
+const NavLink = forwardRef(({ className, activeClassName = "bg-primary/90  text-white", ...props }, ref) => {
     return (
         <RouterNavLink
             ref={ref}

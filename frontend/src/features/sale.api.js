@@ -61,8 +61,8 @@ export const useSearchSaleByBill = (billNumber) => {
   return useQuery({
     queryKey: ['sale', 'search', billNumber],
     queryFn: async () => {
-      const response = await api.get(`/sales/search?billNumber=${billNumber}`);
-      return response.data.data;
+      const response = await api.get(`/sales/history`, { params: { search: billNumber } });
+      return response.data.data?.[0]; // Get the first match
     },
     enabled: !!billNumber && billNumber.length >= 3,
   });

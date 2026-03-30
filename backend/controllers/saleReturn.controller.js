@@ -8,14 +8,23 @@ const DiscountPromotion = require('../models/discount.model');
 const generateReturnNumber = async () => {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
-    const counter = await Counter.findOneAndUpdate(
-        { id: 'sale_return' },
-        [{ $set: { 
-            seq: { $cond: { if: { $eq: ["$lastDate", dateStr] }, then: { $add: ["$seq", 1] }, else: 1 } },
-            lastDate: dateStr 
-        }}],
-        { upsert: true, new: true }
+    
+    // 1. Try to increment if date matches
+    let counter = await Counter.findOneAndUpdate(
+        { id: 'sale_return', lastDate: dateStr },
+        { $inc: { seq: 1 } },
+        { new: true }
     );
+
+    // 2. If no match (new day or first ever), reset/upsert
+    if (!counter) {
+        counter = await Counter.findOneAndUpdate(
+            { id: 'sale_return' },
+            { $set: { seq: 1, lastDate: dateStr } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+    }
+
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
     return `RTN-${dateStr}-${serial}`;
 };
@@ -56,8 +65,23 @@ exports.processReturn = async (req, res) => {
             
             totalRefundValue += (itemCredit + itemTaxCredit);
 
+            // Restore Stock if condition is GOOD
             if (item.condition === 'GOOD') {
-                await addStockToLocation(productId, variantId, item.quantity);
+                const product = await Product.findById(productId);
+                if (product) {
+                    const variant = product.variants.id(variantId);
+                    if (variant) {
+                        variant.stock += item.quantity;
+                        variant.stockHistory.push({
+                            change: item.quantity,
+                            type: 'RETURN',
+                            reason: `Returned from sale ${originalSale.billNumber} (${returnNumber})`,
+                            date: new Date(),
+                            performedBy: userId
+                        });
+                        await product.save();
+                    }
+                }
             }
 
             cleanedReturnedItems.push({
@@ -93,6 +117,10 @@ exports.processReturn = async (req, res) => {
                 const variant = product.variants.id(item.variantId);
                 if (!variant) throw new Error(`Variant ${item.variantId} not found.`);
 
+                if (variant.stock < item.quantity) {
+                    throw new Error(`Insufficient stock for exchange item: ${product.productName}`);
+                }
+
                 const originalUnitPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
                 
                 // Calculate Auto Discount for new item
@@ -111,7 +139,16 @@ exports.processReturn = async (req, res) => {
                 const taxAmount = (subtotal * (product.taxRate || 0)) / 100;
                 const lineTotal = subtotal + taxAmount;
 
-                await deductStockFromLocations(item.product, item.variantId, item.quantity);
+                // Deduct Stock
+                variant.stock -= item.quantity;
+                variant.stockHistory.push({
+                    change: -item.quantity,
+                    type: 'SALE',
+                    reason: `Exchange for return ${returnNumber}`,
+                    date: now,
+                    performedBy: userId
+                });
+                await product.save();
 
                 totalNewItemsValue += lineTotal;
                 processedExchanges.push({

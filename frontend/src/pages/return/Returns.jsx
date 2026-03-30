@@ -1,142 +1,137 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import FormField from "@/components/FormField";
-import { getFromStorage, addToStorage, saveToStorage, STORAGE_KEYS } from "@/lib/storage";
-import { logActivity } from "@/lib/activityLog";
-import { toast } from "@/hooks/use-toast";
-const refundTypes = [
-  { label: "Cash", value: "Cash" },
-  { label: "Exchange", value: "Exchange" },
-  { label: "Store Credit", value: "Store Credit" },
-];
-const Returns = () => {
-  const [returns, setReturns] = useState([]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [sales, setSales] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [form, setForm] = useState({ saleId: "", productId: "", quantity: "1", refundType: "Cash", reason: "", exchangeProductId: "" });
-  useEffect(() => {
-    setReturns(getFromStorage(STORAGE_KEYS.RETURNS));
-    setSales(getFromStorage(STORAGE_KEYS.SALES));
-    setProducts(getFromStorage(STORAGE_KEYS.PRODUCTS));
-  }, []);
-  const set = (key) => (v) => setForm((f) => ({ ...f, [key]: v }));
-  const selectedSale = sales.find((s) => s.id === form.saleId);
-  const saleProductOptions = selectedSale?.items.map((i) => ({ label: `${i.name} (x${i.quantity})`, value: String(i.productId) })) || [];
-  const handleSave = () => {
-    if (!form.saleId || !form.productId) {
-      toast({ title: "Validation Error", description: "Sale and product are required.", variant: "destructive" });
-      return;
-    }
-    const allReturns = getFromStorage(STORAGE_KEYS.RETURNS);
-    const returnId = `R-${String(allReturns.length + 1).padStart(3, "0")}`;
-    const productId = parseInt(form.productId);
-    const product = products.find((p) => p.id === productId);
-    const qty = parseInt(form.quantity) || 1;
-    const record = {
-      id: returnId,
-      saleId: form.saleId,
-      customer: selectedSale?.customer || "Walk-in",
-      product: product?.name || "",
-      productId,
-      quantity: qty,
-      refundType: form.refundType,
-      reason: form.reason,
-      date: new Date().toISOString().split("T")[0],
-      status: "Processed",
-      exchangeProductId: form.refundType === "Exchange" ? parseInt(form.exchangeProductId) : undefined,
-      exchangeProductName: form.refundType === "Exchange" ? products.find((p) => p.id === parseInt(form.exchangeProductId))?.name : undefined,
-    };
-    addToStorage(STORAGE_KEYS.RETURNS, record);
-    // Update inventory — returned item increases stock
-    const allProducts = getFromStorage(STORAGE_KEYS.PRODUCTS);
-    const returnIdx = allProducts.findIndex((p) => p.id === productId);
-    if (returnIdx !== -1) {
-      allProducts[returnIdx].stock += qty;
-      if (allProducts[returnIdx].stock > allProducts[returnIdx].minLevel)
-        allProducts[returnIdx].status = "Active";
-      else if (allProducts[returnIdx].stock > 0)
-        allProducts[returnIdx].status = "Low Stock";
-    }
-    // If exchange — decrease new item stock
-    if (form.refundType === "Exchange" && form.exchangeProductId) {
-      const exchIdx = allProducts.findIndex((p) => p.id === parseInt(form.exchangeProductId));
-      if (exchIdx !== -1) {
-        allProducts[exchIdx].stock = Math.max(0, allProducts[exchIdx].stock - qty);
-        if (allProducts[exchIdx].stock === 0)
-          allProducts[exchIdx].status = "Out of Stock";
-        else if (allProducts[exchIdx].stock <= allProducts[exchIdx].minLevel)
-          allProducts[exchIdx].status = "Low Stock";
-      }
-    }
-    saveToStorage(STORAGE_KEYS.PRODUCTS, allProducts);
-    logActivity("Return Processed", "return", `${returnId} — ${product?.name} x${qty} — ${form.refundType}`, "Admin");
-    setReturns(getFromStorage(STORAGE_KEYS.RETURNS));
-    setProducts(allProducts);
-    setForm({ saleId: "", productId: "", quantity: "1", refundType: "Cash", reason: "", exchangeProductId: "" });
-    setModalOpen(false);
-    toast({ title: "Return Processed", description: `${returnId} — ${form.refundType}` });
-  };
-  return (<div className="space-y-6">
-    <div className="flex items-center justify-between">
-      <div>
-        <h1 className="page-title">Returns & Refunds</h1>
-        <p className="text-[14px] text-muted-foreground mt-1">Process and track returns</p>
-      </div>
-      <Button onClick={() => setModalOpen(true)}><Plus className="h-4 w-4 mr-2" />New Return</Button>
-    </div>
-    <Card className="border">
-      <CardContent className="p-0">
-        {returns.length === 0 ? (<p className="text-[14px] text-muted-foreground text-center py-12">No returns processed yet.</p>) : (<table className="w-full">
-          <thead><tr className="border-b bg-muted/50">
-            <th className="label-text text-left p-3 pl-6">Return ID</th>
-            <th className="label-text text-left p-3">Sale ID</th>
-            <th className="label-text text-left p-3">Customer</th>
-            <th className="label-text text-left p-3">Product</th>
-            <th className="label-text text-right p-3">Qty</th>
-            <th className="label-text text-left p-3">Refund Type</th>
-            <th className="label-text text-left p-3">Date</th>
-            <th className="label-text text-left p-3 pr-6">Status</th>
-          </tr></thead>
-          <tbody>
-            {returns.map((r) => (<tr key={r.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-              <td className="p-3 pl-6 text-[14px] font-medium text-primary">{r.id}</td>
-              <td className="p-3 text-[14px] text-muted-foreground">{r.saleId}</td>
-              <td className="p-3 text-[14px] text-foreground">{r.customer}</td>
-              <td className="p-3 text-[14px] text-foreground">{r.product}</td>
-              <td className="p-3 text-[14px] text-right">{r.quantity}</td>
-              <td className="p-3 text-[14px] text-muted-foreground">{r.refundType}</td>
-              <td className="p-3 text-[14px] text-muted-foreground">{r.date}</td>
-              <td className="p-3 pr-6">
-                <Badge variant="secondary" className="bg-success/10 text-success border-0 text-[12px]">{r.status}</Badge>
-              </td>
-            </tr>))}
-          </tbody>
-        </table>)}
-      </CardContent>
-    </Card>
+import { Plus, Eye } from "lucide-react";
+import { useGetAllReturns } from "@/features/saleReturn.api";
+import ReturnModal from "./ReturnModal";
+import { useSettings } from "@/hooks/useSettings";
 
-    <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-      <DialogContent className="sm:max-w-125">
-        <DialogHeader><DialogTitle className="text-[18px]">Process Return</DialogTitle></DialogHeader>
-        <div className="space-y-4 py-4">
-          <FormField label="Sale ID" required fieldType="select" placeholder="Select sale" value={form.saleId} onChange={set("saleId")} options={sales.map((s) => ({ label: `${s.id} — ${s.customer} — $${s.total.toFixed(2)}`, value: s.id }))} />
-          {form.saleId && (<FormField label="Product" required fieldType="select" placeholder="Select product" value={form.productId} onChange={set("productId")} options={saleProductOptions} />)}
-          <FormField label="Quantity" type="number" placeholder="1" value={form.quantity} onChange={set("quantity")} />
-          <FormField label="Refund Type" required fieldType="select" value={form.refundType} onChange={set("refundType")} options={refundTypes} />
-          {form.refundType === "Exchange" && (<FormField label="Exchange For" required fieldType="select" placeholder="Select product" value={form.exchangeProductId} onChange={set("exchangeProductId")} options={products.filter((p) => p.stock > 0).map((p) => ({ label: `${p.name} ($${p.sellPrice.toFixed(2)})`, value: String(p.id) }))} />)}
-          <FormField label="Reason" fieldType="textarea" placeholder="Reason for return..." value={form.reason} onChange={set("reason")} />
+const Returns = () => {
+  const [modalOpen, setModalOpen] = useState(false);
+  const { formatCurrency } = useSettings();
+
+  // Fetch all returns
+  const { data: returnsData, isLoading } = useGetAllReturns();
+  const returns = useMemo(() => returnsData?.data || [], [returnsData]);
+  const stats = useMemo(() => returnsData?.stats || { totalRefunded: 0, exchangeBalance: 0, inventoryRestored: 0, totalDamages: 0 }, [returnsData]);
+
+  const getStatusBadge = (status) => {
+    return (
+      <Badge className="bg-success/10 text-success border-0 text-[12px]">
+        {status || "Processed"}
+      </Badge>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="page-title">Returns & Refunds</h1>
+          <p className="text-[14px] text-muted-foreground mt-1">
+            Process and track returns
+          </p>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-          <Button onClick={handleSave}>Process Return</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </div>);
+        <Button onClick={() => setModalOpen(true)}>
+          <Plus className="h-4 w-4 mr-2" />
+          New Return
+        </Button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card className="border">
+          <CardContent className="p-4">
+            <p className="text-[12px] text-muted-foreground">Total Refunded</p>
+            <p className="text-[20px] font-bold text-destructive">
+              {formatCurrency(stats.totalRefunded)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border">
+          <CardContent className="p-4">
+            <p className="text-[12px] text-muted-foreground">Exchange Balance</p>
+            <p className="text-[20px] font-bold text-primary">
+              {formatCurrency(stats.exchangeBalance)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border">
+          <CardContent className="p-4">
+            <p className="text-[12px] text-muted-foreground">Restored Items</p>
+            <p className="text-[20px] font-bold text-success">{stats.inventoryRestored}</p>
+          </CardContent>
+        </Card>
+        <Card className="border">
+          <CardContent className="p-4">
+            <p className="text-[12px] text-muted-foreground">Damaged Items</p>
+            <p className="text-[20px] font-bold text-warning">{stats.totalDamages}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">Loading returns...</p>
+            </div>
+          ) : returns.length === 0 ? (
+            <p className="text-[14px] text-muted-foreground text-center py-12">
+              No returns processed yet.
+            </p>
+          ) : (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b bg-muted/50">
+                  <th className="label-text text-left p-3 pl-6">Return #</th>
+                  <th className="label-text text-left p-3">Original Sale</th>
+                  <th className="label-text text-left p-3">Type</th>
+                  <th className="label-text text-right p-3">Refund</th>
+                  <th className="label-text text-right p-3">Balance</th>
+                  <th className="label-text text-left p-3">Date</th>
+                  <th className="label-text text-left p-3 pr-6">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returns.map((r) => (
+                  <tr
+                    key={r._id}
+                    className="border-b last:border-0 hover:bg-muted/30 transition-colors"
+                  >
+                    <td className="p-3 pl-6 text-[14px] font-medium text-primary">
+                      {r.returnNumber}
+                    </td>
+                    <td className="p-3 text-[14px] text-muted-foreground">
+                      {r.originalSale?.billNumber || "N/A"}
+                    </td>
+                    <td className="p-3 text-[14px]">
+                      <Badge variant="outline" className="text-[11px]">
+                        {r.type}
+                      </Badge>
+                    </td>
+                    <td className="p-3 text-[14px] text-right text-destructive font-medium">
+                      {formatCurrency(r.totalRefundAmount)}
+                    </td>
+                    <td className="p-3 text-[14px] text-right font-medium">
+                      {formatCurrency(r.totalExchangeDifference)}
+                    </td>
+                    <td className="p-3 text-[14px] text-muted-foreground">
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="p-3 pr-6">{getStatusBadge(r.status)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
+      <ReturnModal open={modalOpen} onClose={() => setModalOpen(false)} />
+    </div>
+  );
 };
+
 export default Returns;

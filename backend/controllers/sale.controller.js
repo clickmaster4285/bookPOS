@@ -9,24 +9,21 @@ const generateBillNumber = async () => {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, ''); 
     
-    const counter = await Counter.findOneAndUpdate(
-        { id: 'sale_bill' },
-        [
-            {
-                $set: {
-                    seq: {
-                        $cond: {
-                            if: { $eq: ["$lastDate", dateStr] },
-                            then: { $add: ["$seq", 1] },
-                            else: 1 
-                        }
-                    },
-                    lastDate: dateStr
-                }
-            }
-        ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+    // 1. Try to increment if date matches
+    let counter = await Counter.findOneAndUpdate(
+        { id: 'sale_bill', lastDate: dateStr },
+        { $inc: { seq: 1 } },
+        { new: true }
     );
+
+    // 2. If no match (new day or first ever), reset/upsert
+    if (!counter) {
+        counter = await Counter.findOneAndUpdate(
+            { id: 'sale_bill' },
+            { $set: { seq: 1, lastDate: dateStr } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+    }
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
     return `SALE-${dateStr}-${serial}`;
@@ -69,12 +66,18 @@ exports.createSale = async (req, res) => {
             $or: [{ isGlobal: true }]
         });
 
+        // 1. Process Items & Deduct Stock
         for (const item of items) {
             const product = await Product.findById(item.product);
             if (!product) throw new Error(`Product ${item.product} not found.`);
 
             const variant = product.variants.id(item.variantId);
             if (!variant) throw new Error(`Variant ${item.variantId} not found for product ${product.productName}.`);
+
+            // Check Stock
+            if (variant.stock < item.quantity) {
+                throw new Error(`Insufficient stock for ${product.productName}. Available: ${variant.stock}`);
+            }
 
             // Get original price
             const originalUnitPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
@@ -122,6 +125,17 @@ exports.createSale = async (req, res) => {
                 taxAmount: itemTaxAmount,
                 subtotal: itemSubtotal
             });
+
+            // Update Inventory
+            variant.stock -= item.quantity;
+            variant.stockHistory.push({
+                change: -item.quantity,
+                type: 'SALE',
+                reason: `Sold via POS`,
+                date: now,
+                performedBy: cashierId
+            });
+            await product.save();
         }
 
         const totalAmount = totalSubtotal + totalTax;
@@ -130,6 +144,7 @@ exports.createSale = async (req, res) => {
         
         const billNumber = await generateBillNumber();
 
+        // 2. Create the Sale record
         const sale = new Sale({
             billNumber,
             items: processedItems,
@@ -141,12 +156,23 @@ exports.createSale = async (req, res) => {
             finalAmount,
             paymentMethod,
             cashier: cashierId,
-            customer, // Save customer ID
+            customer, 
             customerName,
             customerPhone
         });
 
         await sale.save();
+
+        // 3. Update stock history reasons with the real bill number
+        for (const item of processedItems) {
+            const product = await Product.findById(item.product);
+            const variant = product.variants.id(item.variantId);
+            const historyEntry = variant.stockHistory[variant.stockHistory.length - 1];
+            if (historyEntry && historyEntry.type === 'SALE') {
+                historyEntry.reason = `Sale ${billNumber}`;
+                await product.save();
+            }
+        }
 
         // Populate customer before returning
         const populatedSale = await Sale.findById(sale._id)

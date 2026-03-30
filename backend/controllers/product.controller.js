@@ -104,7 +104,7 @@ const processAndMoveVariantImages = (files, variants, productName) => {
                 const newFilename = `${sanitizedProductName}-variant-${variantIdx}-img-${Date.now()}${path.extname(file.originalname)}`;
                 const newPath = path.join(uploadDir, newFilename);
                 fs.renameSync(file.path, newPath);
-                newImagesForVariant.push(`/uploads/products/${newFilename}`);
+                newImagesForVariant.push(`uploads/products/${newFilename}`);
             });
         }
         const updatedVariant = { ...variant, images: [...existingImages, ...newImagesForVariant] };
@@ -179,6 +179,12 @@ const getAllProducts = async (req, res, next) => {
             isDeleted: false,
         };
 
+        if (req.query.isActive === 'true') {
+            matchStage.isActive = true;
+        } else if (req.query.isActive === 'false') {
+            matchStage.isActive = false;
+        }
+
         // Safety check for category and brand IDs
         if (category && category !== 'undefined' && mongoose.Types.ObjectId.isValid(category)) {
             matchStage.category = new mongoose.Types.ObjectId(category);
@@ -234,13 +240,14 @@ const getAllProducts = async (req, res, next) => {
 
         let products = await Product.aggregate(buildPipeline(false));
         // Recalculate total for pagination with the same pipeline
-        let total = (await Product.aggregate(buildPipeline(true))).length;
+        let totalResult = await Product.aggregate(buildPipeline(true));
+        let total = totalResult.length;
 
 
         // Tier 2: Fuzzy Search Fallback if no exact results found
         if (search && products.length === 0) {
             const allProductsInScope = await Product.aggregate([
-                { $match: { isDeleted: false } },
+                { $match: { isDeleted: false, isActive: matchStage.isActive !== undefined ? matchStage.isActive : { $exists: true } } },
                 {
                     $group: {
                         _id: '$_id',
@@ -274,7 +281,7 @@ const getAllProducts = async (req, res, next) => {
             total,
             totalPages: Math.ceil(total / limit),
             currentPage: page,
-            products
+            data: products
         });
     } catch (error) {
         next(error);

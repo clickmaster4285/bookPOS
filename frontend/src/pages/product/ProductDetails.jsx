@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Edit, Plus, Trash2, History, Package, AlertCircle } from "lucide-react";
+import { ArrowLeft, Edit, Plus, Trash2, History, Package, AlertCircle, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { format } from "date-fns";
 const ProductDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  
+
   const { data: product, isLoading, isError, error } = useGetProductById(id);
 
   if (isLoading) {
@@ -35,6 +35,22 @@ const ProductDetails = () => {
 
   // Helper to get total stock across all variants 
   const totalStock = product.variants?.reduce((sum, v) => sum + (v.stock || 0), 0) || 0;
+
+  // Flatten and sort all price history entries
+  const allPriceHistory = useMemo(() => {
+    const history = [];
+    product.variants?.forEach(variant => {
+      variant.priceHistory?.forEach((priceEntry, index) => {
+        history.push({
+          ...priceEntry,
+          sku: variant.sku,
+          variantId: variant._id,
+          isCurrent: index === variant.priceHistory.length - 1
+        });
+      });
+    });
+    return history.sort((a, b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
+  }, [product.variants]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -65,24 +81,32 @@ const ProductDetails = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="general" className="space-y-6">
+      <Tabs defaultValue="product-details" className="space-y-6">
         <div className="flex overflow-x-auto pb-1">
           <TabsList className="bg-white/50 backdrop-blur-sm border shadow-sm h-12 p-1">
-            <TabsTrigger value="general" className="gap-2 px-4">General Info</TabsTrigger>
-            <TabsTrigger value="variants" className="gap-2 px-4">Variants & Stock</TabsTrigger>
-            <TabsTrigger value="history" className="gap-2 px-4">Activity Logs</TabsTrigger>
+            <TabsTrigger value="product-details" className="gap-2 px-4">
+              <Package className="h-4 w-4" /> Product Details
+            </TabsTrigger>
+            <TabsTrigger value="stock-history" className="gap-2 px-4">
+              <History className="h-4 w-4" /> Stock History
+            </TabsTrigger>
+            <TabsTrigger value="price-history" className="gap-2 px-4">
+              <TrendingUp className="h-4 w-4" /> Price History
+            </TabsTrigger>
           </TabsList>
         </div>
 
-        {/* General Info Tab */}
-        <TabsContent value="general" className="space-y-6">
+        {/* Product Details Tab - Merged General Info & Variants */}
+        <TabsContent value="product-details" className="space-y-6">
+          {/* General Info Section */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <Card className="border-none shadow-md">
               <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
-                <ProductImage 
-                  src={product.variants?.[0]?.images?.[0]} 
-                  alt={product.productName} 
-                  className="w-full aspect-square rounded-xl object-cover shadow-sm"
+                <ProductImage
+                  size="lg"
+                  src={product.variants?.[0]?.images?.[0]}
+                  alt={product.productName}
+                  className="aspect-square rounded-xl object-cover shadow-sm"
                 />
                 <div className="text-center">
                   <p className="text-sm text-muted-foreground">Status</p>
@@ -136,85 +160,86 @@ const ProductDetails = () => {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
 
-        {/* Variants Tab */}
-        <TabsContent value="variants" className="space-y-6">
-          <div className="grid grid-cols-1 gap-6">
-            {product.variants?.map((variant, vIdx) => (
-              <Card key={variant._id} className="border-none shadow-md overflow-hidden">
-                <div className="bg-muted/30 px-6 py-3 border-b flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-primary/10 text-primary hover:bg-primary/20">#{vIdx + 1}</Badge>
-                    <span className="text-sm font-bold tracking-tight">{variant.sku}</span>
+          {/* Variants Section */}
+          <div className="space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">Variants & Inventory</h2>
+            <div className="grid grid-cols-1 gap-6">
+              {product.variants?.map((variant, vIdx) => (
+                <Card key={variant._id} className="border-none shadow-md overflow-hidden">
+                  <div className="bg-muted/30 px-6 py-3 border-b flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-primary/10 text-primary hover:bg-primary/20">#{vIdx + 1}</Badge>
+                      <span className="text-sm font-bold tracking-tight">{variant.sku}</span>
+                    </div>
+                    {variant.barcode && (
+                      <div className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Package className="h-3 w-3" /> {variant.barcode}
+                      </div>
+                    )}
                   </div>
-                  {variant.barcode && (
-                    <div className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Package className="h-3 w-3" /> {variant.barcode}
-                    </div>
-                  )}
-                </div>
-                <CardContent className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pricing</p>
-                      <div className="flex flex-col gap-1">
-                        <div className="flex justify-between text-sm">
-                          <span>Buying:</span>
-                          <span className="font-medium">${variant.priceHistory?.[variant.priceHistory.length-1]?.buyingPrice?.toFixed(2) || "0.00"}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Selling:</span>
-                          <span className="font-bold text-primary">${variant.priceHistory?.[variant.priceHistory.length-1]?.sellingPrice?.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between text-xs text-success bg-success/5 p-1 rounded mt-1">
-                          <span>Margin:</span>
-                          <span>${((variant.priceHistory?.[variant.priceHistory.length-1]?.sellingPrice || 0) - (variant.priceHistory?.[variant.priceHistory.length-1]?.buyingPrice || 0)).toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inventory Levels</p>
-                      <div className="flex flex-col gap-1">
-                        <div className="flex justify-between text-sm">
-                          <span>Current Stock:</span>
-                          <span className={`font-bold ${variant.stock <= variant.minStockLevel ? "text-destructive" : ""}`}>{variant.stock}</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                          <span>Min Level:</span>
-                          <span>{variant.minStockLevel}</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                          <span>Max Level:</span>
-                          <span>{variant.maxStockLevel}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Supplier</p>
-                      <p className="text-sm font-medium">{variant.supplier?.name || "Not assigned"}</p>
-                    </div>
-
-                    <div className="flex items-center justify-end">
-                      <div className="grid grid-cols-2 gap-2">
-                        {variant.images?.slice(0, 4).map((img, i) => (
-                          <div key={i} className="h-12 w-12 rounded border bg-muted overflow-hidden">
-                            <img src={getImageUrl(img)} alt="" className="w-full h-full object-cover" />
+                  <CardContent className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current Pricing</p>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex justify-between text-sm">
+                            <span>Buying:</span>
+                            <span className="font-medium">${variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice?.toFixed(2) || "0.00"}</span>
                           </div>
-                        ))}
+                          <div className="flex justify-between text-sm">
+                            <span>Selling:</span>
+                            <span className="font-bold text-primary">${variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice?.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-xs text-success bg-success/5 p-1 rounded mt-1">
+                            <span>Margin:</span>
+                            <span>${((variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice || 0) - (variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice || 0)).toFixed(2)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inventory Levels</p>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex justify-between text-sm">
+                            <span>Current Stock:</span>
+                            <span className={`font-bold ${variant.stock <= variant.minStockLevel ? "text-destructive" : ""}`}>{variant.stock}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span>Min Level:</span>
+                            <span>{variant.minStockLevel}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span>Max Level:</span>
+                            <span>{variant.maxStockLevel}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Supplier</p>
+                        <p className="text-sm font-medium">{variant.supplier?.name || "Not assigned"}</p>
+                      </div>
+
+                      <div className="flex items-center justify-end">
+                        <div className="grid grid-cols-2 gap-2">
+                          {variant.images?.slice(0, 4).map((img, i) => (
+                            <div key={i} className="h-20 w-20 rounded border bg-muted overflow-hidden">
+                              <img src={getImageUrl(img)} alt="" className="w-full h-full object-cover" />
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           </div>
         </TabsContent>
 
-        {/* Activity Logs Tab */}
-        <TabsContent value="history" className="space-y-6">
+        {/* Stock History Tab */}
+        <TabsContent value="stock-history" className="space-y-6">
           <Card className="border-none shadow-md">
             <CardHeader className="pb-4 border-b">
               <CardTitle className="text-lg font-semibold flex items-center gap-2">
@@ -261,6 +286,73 @@ const ProductDetails = () => {
                       <tr>
                         <td colSpan="6" className="px-6 py-12 text-center text-muted-foreground italic">
                           No stock movement history found for this product.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Price History Tab - New */}
+        <TabsContent value="price-history" className="space-y-6">
+          <Card className="border-none shadow-md">
+            <CardHeader className="pb-4 border-b">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2">
+                <DollarSign className="h-5 w-5 text-primary" /> Price Change History
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/50 text-muted-foreground border-b">
+                      <th className="px-6 py-3 text-left font-semibold">Effective Date</th>
+                      <th className="px-6 py-3 text-left font-semibold">SKU</th>
+                      <th className="px-6 py-3 text-right font-semibold">Buying Price</th>
+                      <th className="px-6 py-3 text-right font-semibold">Selling Price</th>
+                      <th className="px-6 py-3 text-right font-semibold">Margin</th>
+                      <th className="px-6 py-3 text-left font-semibold">Changed By</th>
+                      <th className="px-6 py-3 text-left font-semibold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {allPriceHistory.map((entry, i) => {
+                      const margin = (entry.sellingPrice || 0) - (entry.buyingPrice || 0);
+                      return (
+                        <tr key={i} className="hover:bg-muted/20 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap text-muted-foreground">
+                            {format(new Date(entry.effectiveDate), "MMM d, yyyy HH:mm")}
+                          </td>
+                          <td className="px-6 py-4 font-medium">{entry.sku}</td>
+                          <td className="px-6 py-4 text-right font-medium">
+                            ${entry.buyingPrice?.toFixed(2) || "0.00"}
+                          </td>
+                          <td className="px-6 py-4 text-right font-bold text-primary">
+                            ${entry.sellingPrice?.toFixed(2) || "0.00"}
+                          </td>
+                          <td className={`px-6 py-4 text-right font-medium ${margin > 0 ? "text-success" : "text-destructive"}`}>
+                            ${margin.toFixed(2)}
+                          </td>
+                          <td className="px-6 py-4 text-muted-foreground">
+                            {entry.changedBy?.firstName} {entry.changedBy?.lastName}
+                          </td>
+                          <td className="px-6 py-4">
+                            {entry.isCurrent ? (
+                              <Badge className="bg-success/10 text-success">Current</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-muted-foreground">Previous</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {allPriceHistory.length === 0 && (
+                      <tr>
+                        <td colSpan="7" className="px-6 py-12 text-center text-muted-foreground italic">
+                          No price history found for this product.
                         </td>
                       </tr>
                     )}
