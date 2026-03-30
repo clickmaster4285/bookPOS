@@ -2,6 +2,7 @@ const Sale = require('../models/sale.model');
 const Product = require('../models/product.model');
 const Counter = require('../models/counter.model');
 const DiscountPromotion = require('../models/discount.model');
+const mongoose = require('mongoose');
 
 // Helper to generate bill number: SALE-YYYYMMDD-[BASE36_SERIAL]
 const generateBillNumber = async () => {
@@ -258,39 +259,65 @@ exports.getSaleDetail = async (req, res) => {
 
 // Cancel a sale (void/refund)
 exports.cancelSale = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
     try {
-        const sale = await Sale.findById(req.params.id);
+        const sale = await Sale.findById(req.params.id).session(session);
 
         if (!sale) {
+            await session.abortTransaction();
+            session.endSession();
             return res.status(404).json({ success: false, message: 'Sale not found' });
         }
 
         if (sale.status === 'CANCELLED') {
+            await session.abortTransaction();
+            session.endSession();
             return res.status(400).json({ success: false, message: 'Sale is already cancelled' });
         }
 
         if (sale.status === 'REFUNDED') {
+            await session.abortTransaction();
+            session.endSession();
             return res.status(400).json({ success: false, message: 'Sale has already been refunded' });
         }
 
         // Restore stock for each item
         for (const item of sale.items) {
-            const product = await Product.findById(item.product);
-            if (product) {
-                const variant = product.variants.id(item.variantId);
-                if (variant) {
-                    variant.stock += item.quantity;
-                    await product.save();
-                }
+            const product = await Product.findById(item.product).session(session);
+            if (!product) {
+                console.error(`Product ${item.product} not found during sale cancellation`);
+                continue;
             }
+            const variant = product.variants.id(item.variantId);
+            if (!variant) {
+                console.error(`Variant ${item.variantId} not found on product ${product._id}`);
+                continue;
+            }
+            variant.stock += item.quantity;
+            await product.save({ session });
         }
 
         // Update sale status
         sale.status = 'CANCELLED';
-        await sale.save();
+        sale.cancelledAt = new Date();
+        sale.cancelledBy = req.user._id;
+        await sale.save({ session });
 
-        res.status(200).json({ success: true, data: sale });
+        await session.commitTransaction();
+        session.endSession();
+
+        // Return populated sale data for consistency
+        const populatedSale = await Sale.findById(sale._id)
+            .populate('cashier', 'firstName lastName')
+            .populate('customer', 'firstName lastName phonePrimary customerGroup email')
+            .populate('items.product', 'productName category brand');
+
+        res.status(200).json({ success: true, data: populatedSale });
     } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
         res.status(500).json({ success: false, message: error.message });
     }
 };

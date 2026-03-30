@@ -119,7 +119,14 @@ const saleSchema = new mongoose.Schema({
         type: String,
         enum: ['COMPLETED', 'CANCELLED', 'REFUNDED'],
         default: 'COMPLETED',
-    }
+    },
+    cancelledAt: {
+        type: Date,
+    },
+    cancelledBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+    },
 }, {
     timestamps: true,
 });
