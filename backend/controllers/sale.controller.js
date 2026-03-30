@@ -255,3 +255,42 @@ exports.getSaleDetail = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 };
+
+// Cancel a sale (void/refund)
+exports.cancelSale = async (req, res) => {
+    try {
+        const sale = await Sale.findById(req.params.id);
+
+        if (!sale) {
+            return res.status(404).json({ success: false, message: 'Sale not found' });
+        }
+
+        if (sale.status === 'CANCELLED') {
+            return res.status(400).json({ success: false, message: 'Sale is already cancelled' });
+        }
+
+        if (sale.status === 'REFUNDED') {
+            return res.status(400).json({ success: false, message: 'Sale has already been refunded' });
+        }
+
+        // Restore stock for each item
+        for (const item of sale.items) {
+            const product = await Product.findById(item.product);
+            if (product) {
+                const variant = product.variants.id(item.variantId);
+                if (variant) {
+                    variant.stock += item.quantity;
+                    await product.save();
+                }
+            }
+        }
+
+        // Update sale status
+        sale.status = 'CANCELLED';
+        await sale.save();
+
+        res.status(200).json({ success: true, data: sale });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
