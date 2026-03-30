@@ -34,24 +34,48 @@ const SaleDetailModal = ({ open, onOpenChange, saleId, onCancelled }) => {
         return;
       }
 
-      const printWindow = window.open("", "_blank", "width=400,height=600");
+      const printWindow = window.open("");
       if (!printWindow) {
         toast.error("Unable to open print window. Please allow popups.");
         return;
       }
 
       printWindow.document.write(`
-        <html>
-          <head>
-            <title>Receipt - ${sale?.billNumber}</title>
-            <style>
-              body { font-family: monospace; font-size: 12px; margin: 0; padding: 10px; }
-              @media print { body { margin: 0; padding: 5px; } }
-            </style>
-          </head>
-          <body>${printContent.innerHTML}</body>
-        </html>
-      `);
+      <html>
+        <head>
+          <title>Receipt - ${sale?.billNumber}</title>
+          <style>
+            @page {
+              size: 80mm auto;
+              margin: 0;
+            }
+            * {
+              margin: 0;
+              padding: 0;
+              box-sizing: border-box;
+            }
+            body {
+              font-family: 'Courier New', Courier, monospace;
+              font-size: 12px;
+              line-height: 1.4;
+              width: 100%;
+              margin: 0 auto;
+              padding: 5mm;
+              color: #000;
+              background: #fff;
+            }
+            @media print {
+              body {
+                width: 100%;
+                margin: 0;
+                padding: 5mm;
+              }
+            }
+          </style>
+        </head>
+        <body>${printContent.innerHTML}</body>
+      </html>
+    `);
       printWindow.document.close();
       printWindow.focus();
       setTimeout(() => {

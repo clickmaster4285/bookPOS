@@ -120,6 +120,16 @@ const saleSchema = new mongoose.Schema({
         enum: ['COMPLETED', 'CANCELLED', 'REFUNDED'],
         default: 'COMPLETED',
     },
+    amountReceived: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
+    changeAmount: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
     cancelledAt: {
         type: Date,
     },

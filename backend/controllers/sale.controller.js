@@ -158,7 +158,9 @@ exports.createSale = async (req, res) => {
             cashier: cashierId,
             customer, 
             customerName,
-            customerPhone
+            customerPhone,
+            amountReceived,
+            changeAmount
         });
 
         await sale.save();

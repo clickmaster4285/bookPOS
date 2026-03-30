@@ -7,7 +7,7 @@ import { useSettings } from "@/hooks/useSettings";
 import useAuth from "@/hooks/useAuth";
 import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
-import { Search, Plus, Minus, X, Barcode, CreditCard, Banknote, Wallet, Pause, Trash2, Printer, Phone, RotateCcw, Tag, Percent, Calculator, ShoppingCart } from "lucide-react";
+import { Search, Plus, Minus, X, Barcode, CreditCard, Banknote, Wallet, Pause, Trash2, Printer, Phone, RotateCcw, Tag, Percent, Calculator, ShoppingCart, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -28,7 +28,7 @@ const StockIndicator = ({ stock }) => {
 
 const POS = () => {
   const navigate = useNavigate();
-  const { formatCurrency, companyName } = useSettings();
+  const { formatCurrency, companyInfo, logoUrl, receipt, tax, settings } = useSettings();
   const { user } = useAuth();
 
   // State
@@ -48,14 +48,18 @@ const POS = () => {
   const [couponApplied, setCouponApplied] = useState(null);
   const [cartDiscountPercent, setCartDiscountPercent] = useState("");
 
+  // Variant Picker State
+  const [variantPickerOpen, setVariantPickerOpen] = useState(false);
+  const [pickingProduct, setPickingProduct] = useState(null);
+
   // API data
   const { data: productsData, isLoading: productsLoading } = useGetAllProducts({
     isActive: true,
     search: debouncedSearch,
-    limit: 100 // Fetch more products for POS
+    limit: 100
   });
   const products = productsData?.data || [];
-  
+
   const { data: categoriesData } = useGetAllCategories();
   const categoriesList = categoriesData?.data || [];
   const categories = useMemo(() => ["All", ...categoriesList.map(c => c.name)], [categoriesList]);
@@ -88,18 +92,24 @@ const POS = () => {
   }, [filtered.length, activeCategory]);
 
   const addToCart = useCallback((product, variantId = null) => {
-    // If variantId is not provided, try to find it from search or default to first
+    // If variantId is not provided and product has multiple variants, open picker
+    if (!variantId && product.variants?.length > 1 && !search) {
+      setPickingProduct(product);
+      setVariantPickerOpen(true);
+      return;
+    }
+
     let variant;
     if (variantId) {
       variant = product.variants?.find(v => (v._id || v.id) === variantId);
     } else if (search) {
       // Try to find an exact match for barcode or SKU in this product's variants
-      variant = product.variants?.find(v => 
-        v.barcode?.toLowerCase() === search.toLowerCase() || 
+      variant = product.variants?.find(v =>
+        v.barcode?.toLowerCase() === search.toLowerCase() ||
         v.sku?.toLowerCase() === search.toLowerCase()
       );
     }
-    
+
     // Default to first variant if still none found
     if (!variant) variant = product.variants?.[0];
     if (!variant || variant.stock === 0) {
@@ -141,6 +151,10 @@ const POS = () => {
       }];
     });
 
+    // Close picker if it was open
+    setVariantPickerOpen(false);
+    setPickingProduct(null);
+
     // Clear search if it was an exact match
     if (search && (variant.barcode?.toLowerCase() === search.toLowerCase() || variant.sku?.toLowerCase() === search.toLowerCase())) {
       setSearch("");
@@ -162,7 +176,6 @@ const POS = () => {
 
       if (exactMatches.length === 1) {
         addToCart(exactMatches[0].product, exactMatches[0].variantId);
-        // Clear search is handled in addToCart
       }
     }
   }, [search, products, addToCart]);
@@ -185,18 +198,22 @@ const POS = () => {
     setCart((prev) => prev.map((i) => {
       if (i.productId !== id || i.variantId !== variantId)
         return i;
-      const d = Math.min(discount, i.originalPrice - i.productDiscount);
-      return { ...i, itemDiscount: d, price: i.originalPrice - i.productDiscount - d };
+      // discount is amount per unit
+      const d = Math.min(discount, i.originalPrice);
+      return { ...i, itemDiscount: d, price: i.originalPrice - d };
     }));
   };
 
   const removeItem = (id, variantId) => setCart((prev) => prev.filter((i) => !(i.productId === id && i.variantId === variantId)));
 
-  const subtotal = useMemo(() => cart.reduce((sum, i) => sum + i.price * i.quantity, 0), [cart]);
+  const subtotal = useMemo(() => cart.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0), [cart]);
+  const itemDiscountsTotal = useMemo(() => cart.reduce((sum, i) => sum + i.itemDiscount * i.quantity, 0), [cart]);
+
   const cartDiscPct = parseFloat(cartDiscountPercent) || 0;
-  const cartDiscountAmt = subtotal * (cartDiscPct / 100) + (couponApplied?.discount || 0);
+  const globalDiscountAmt = (subtotal - itemDiscountsTotal) * (cartDiscPct / 100);
+
   const taxTotal = useMemo(() => cart.reduce((sum, i) => sum + (i.price * i.quantity * (i.taxRate / 100)), 0), [cart]);
-  const total = useMemo(() => subtotal - cartDiscountAmt + taxTotal, [subtotal, cartDiscountAmt, taxTotal]);
+  const total = useMemo(() => subtotal - itemDiscountsTotal - globalDiscountAmt + taxTotal, [subtotal, itemDiscountsTotal, globalDiscountAmt, taxTotal]);
 
   // Quick amount buttons
   const quickAmounts = [5, 10, 20, 50, 100];
@@ -239,6 +256,8 @@ const POS = () => {
           quantity: i.quantity,
           originalPrice: i.originalUnitPrice,
           itemDiscount: i.discountAmount / i.quantity,
+          taxAmount: i.taxAmount,
+          taxRate: i.taxRate,
           subtotal: i.subtotal,
         })),
         itemCount: sale.items.reduce((s, i) => s + i.quantity, 0),
@@ -341,53 +360,124 @@ const POS = () => {
   };
 
   const printReceipt = () => {
-    const printWindow = window.open("", "_blank", "width=300,height=600");
+    const printWindow = window.open("");
     if (!printWindow || !lastSale)
       return;
 
     const itemsHtml = lastSale.items.map((i) => `
-      <div class="row">
-        <span>${i.name} x${i.quantity}${i.itemDiscount > 0 ? ` <span class="strike">${formatCurrency(i.originalPrice)}</span>` : ""}</span>
-        <span>${formatCurrency(i.subtotal)}</span>
+      <div class="item-row">
+        <div class="item-name">${i.name}</div>
+        <div class="item-details">
+          <span>${i.quantity} x ${formatCurrency(i.originalPrice)}</span>
+          <span>${formatCurrency(i.subtotal)}</span>
+        </div>
+        ${i.itemDiscount > 0 ? `<div class="item-extra text-success">Discount: -${formatCurrency(i.itemDiscount * i.quantity)}</div>` : ""}
+        ${i.taxAmount > 0 ? `<div class="item-extra text-muted">Tax (${i.taxRate}%): ${formatCurrency(i.taxAmount)}</div>` : ""}
       </div>
     `).join("");
 
     printWindow.document.write(`
-      <html><head><title>Receipt</title>
-      <style>
-        body{font-family:monospace;font-size:12px;width:280px;margin:0 auto;padding:10px}
-        .center{text-align:center}.line{border-top:1px dashed #000;margin:8px 0}
-        .row{display:flex;justify-content:space-between}.bold{font-weight:bold}
-        .total{font-size:16px}.strike{text-decoration:line-through;color:#999;font-size:10px}
-      </style></head><body>
-      <div class="center">
-        <h2 style="margin:0">${companyName}</h2>
-      </div>
-      <div class="line"></div>
-      <p><strong>Transaction:</strong> ${lastSale.id}</p>
-      <p><strong>Date:</strong> ${lastSale.date}</p>
-      <p><strong>Customer:</strong> ${lastSale.customer}</p>
-      <div class="line"></div>
-      ${itemsHtml}
-      <div class="line"></div>
-      <div class="row"><span>Subtotal</span><span>${formatCurrency(lastSale.subtotal)}</span></div>
-      ${lastSale.discount > 0 ? `<div class="row"><span>Discount</span><span>-${formatCurrency(lastSale.discount)}</span></div>` : ""}
-      <div class="row"><span>Tax</span><span>${formatCurrency(lastSale.tax)}</span></div>
-      <div class="row bold total"><span>TOTAL</span><span>${formatCurrency(lastSale.total)}</span></div>
-      <div class="line"></div>
-      <div class="row"><span>Payment</span><span>${lastSale.payment}</span></div>
-      <div class="line"></div>
-      <p class="center">Thank you for shopping with us!</p>
-      </body></html>
+      <html>
+      <head>
+        <title>Receipt - ${lastSale.id}</title>
+        <style>
+          @page {  size: 80mm auto; margin: 0; }
+          body {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            width: 100%;
+            margin: 0 auto;
+            padding: 5mm;
+            color: #000;
+            box-sizing: border-box;
+          }
+          .center { text-align: center; }
+          .logo { max-width: 80px; margin-bottom: 10px; }
+          .company-name { font-size: 18px; font-weight: bold; text-transform: uppercase; margin: 5px 0; }
+          .company-info { font-size: 10px; margin-bottom: 5px; }
+          .divider { border-top: 1px dashed #000; margin: 10px 0; }
+          .bold { font-weight: bold; }
+          .text-right { text-align: right; }
+          .text-success { color: #000; font-style: italic; }
+          .text-muted { font-size: 10px; }
+          
+          .info-row { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; }
+          
+          .item-row { margin-bottom: 8px; }
+          .item-name { font-weight: bold; text-transform: uppercase; }
+          .item-details { display: flex; justify-content: space-between; padding-left: 0; }
+          .item-extra { font-size: 10px; padding-left: 0; }
+          
+          .summary-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+          .total-row { display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; margin-top: 5px; padding-top: 5px; border-top: 1px solid #000; }
+          
+          .footer { margin-top: 20px; font-size: 11px; }
+          .thanks { font-size: 14px; font-weight: bold; margin-top: 10px; }
+          
+          @media print {
+            body { width: 100%; padding: 10px; }
+            .no-print { display: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="center">
+          ${logoUrl ? `<img src="${logoUrl}" class="logo" />` : ""}
+         <div class="company-name">${companyInfo?.name || ''}</div>
+         ${companyInfo?.address ? `<div class="company-info">${companyInfo.address}</div>` : ""}
+         ${companyInfo?.phone ? `<div class="company-info">Tel: ${companyInfo.phone}</div>` : ""}
+        </div>
+
+        <div class="divider"></div>
+        
+        <div class="info-row"><span>Bill No:</span><span class="bold">${lastSale.id}</span></div>
+        <div class="info-row"><span>Date:</span><span>${lastSale.date}</span></div>
+        <div class="info-row"><span>Cashier:</span><span>${user?.firstName} ${user?.lastName}</span></div>
+        <div class="info-row"><span>Customer:</span><span>${lastSale.customer}</span></div>
+        
+        <div class="divider"></div>
+        <div class="bold" style="margin-bottom: 5px;">ITEMS</div>
+        
+        ${itemsHtml}
+        
+        <div class="divider"></div>
+        
+        <div class="summary-row"><span>Subtotal</span><span>${formatCurrency(lastSale.subtotal)}</span></div>
+        ${lastSale.discount > 0 ? `<div class="summary-row"><span>Total Discount</span><span>-${formatCurrency(lastSale.discount)}</span></div>` : ""}
+        <div class="summary-row"><span>Total Tax</span><span>${formatCurrency(lastSale.tax)}</span></div>
+        
+        <div class="total-row">
+          <span>TOTAL</span>
+          <span>${formatCurrency(lastSale.total)}</span>
+        </div>
+        
+        <div class="divider"></div>
+        <div class="info-row"><span>Payment Method:</span><span class="bold">${lastSale.payment}</span></div>
+        
+        <div class="footer center">
+          <div class="thanks">THANK YOU FOR YOUR VISIT!</div>
+          <p>Please keep this receipt for your records.</p>
+          <div class="divider"></div>
+          <p style="font-size: 9px;">Powered by BookStore POS</p>
+        </div>
+
+        <script>
+          window.onload = () => {
+            setTimeout(() => {
+              window.print();
+            }, 500);
+          };
+        </script>
+      </body>
+      </html>
     `);
     printWindow.document.close();
-    printWindow.print();
   };
 
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Arrow keys for product navigation
       if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && filtered.length > 0) {
         e.preventDefault();
         setSelectedProductIndex(prev => Math.min(prev + 1, filtered.length - 1));
@@ -396,22 +486,20 @@ const POS = () => {
         e.preventDefault();
         setSelectedProductIndex(prev => Math.max(prev - 1, 0));
       }
-      // Enter to add selected product
-      if (e.key === 'Enter' && filtered.length > 0 && !e.target.closest('input') && !paymentOpen && !holdOpen && !loadHeldOpen && !receiptOpen) {
+      if (e.key === 'Enter' && filtered.length > 0 && !e.target.closest('input') && !paymentOpen && !holdOpen && !loadHeldOpen && !receiptOpen && !variantPickerOpen) {
         e.preventDefault();
         addToCart(filtered[selectedProductIndex]);
       }
-      // Space to open payment dialog
       if (e.key === ' ' && cart.length > 0 && !e.target.closest('input') && !e.target.closest('button')) {
         e.preventDefault();
         setPaymentOpen(true);
       }
-      // Escape to close dialogs
       if (e.key === 'Escape') {
         setPaymentOpen(false);
         setHoldOpen(false);
         setLoadHeldOpen(false);
         setReceiptOpen(false);
+        setVariantPickerOpen(false);
         setSelectedPaymentMethod(null);
         setCashReceived("");
       }
@@ -419,7 +507,7 @@ const POS = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [filtered, selectedProductIndex, cart, paymentOpen, holdOpen, loadHeldOpen, receiptOpen, addToCart]);
+  }, [filtered, selectedProductIndex, cart, paymentOpen, holdOpen, loadHeldOpen, receiptOpen, variantPickerOpen, addToCart]);
 
   return (
     <div className="flex flex-col gap-4 h-[calc(100vh-7rem)]">
@@ -471,8 +559,9 @@ const POS = () => {
                 const variant = p.variants?.[0] || {};
                 const price = variant.priceHistory?.[variant.priceHistory?.length - 1]?.sellingPrice || 0;
                 const isSelected = index === selectedProductIndex;
-                const stock = variant.stock || 0;
-                
+                const stock = p.totalStock || 0;
+                const hasMultipleVariants = p.variants?.length > 1;
+
                 return (
                   <button
                     key={p._id || p.id}
@@ -482,12 +571,20 @@ const POS = () => {
                   >
                     <div className="w-full aspect-4/3 mb-2 rounded-md overflow-hidden relative">
                       <ProductImage src={getImageUrl(variant.images?.[0] || p.image)} alt={p.productName} size="md" className="w-full h-full" />
+                      {hasMultipleVariants && (
+                        <div className="absolute top-1 right-1">
+                          <Badge variant="secondary" className="px-1 py-0 h-5 bg-white/80 backdrop-blur-sm text-[10px]"><Layers className="h-3 w-3 mr-0.5" />{p.variants.length}</Badge>
+                        </div>
+                      )}
                     </div>
                     <p className="text-[14px] font-medium text-foreground line-clamp-2 leading-tight">{p.productName}</p>
-                    {variant.attributes?.length > 0 && (
+                    {variant.attributes?.length > 0 && !hasMultipleVariants && (
                       <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                         {variant.attributes.map(a => a.value).join(", ")}
                       </p>
+                    )}
+                    {hasMultipleVariants && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Multiple options</p>
                     )}
                     <div className="flex items-center justify-between mt-auto pt-2">
                       <p className="text-[16px] font-semibold text-primary">{formatCurrency(price)}</p>
@@ -514,14 +611,14 @@ const POS = () => {
             ) : (
               <div className="divide-y">
                 {cart.map((item) => (
-                  <div key={`${item.productId}-${item.variantId}`} className="p-3 space-y-1.5">
+                  <div key={`${item.productId}-${item.variantId}`} className="p-3 space-y-2">
                     <div className="flex gap-3">
                       <ProductImage src={getImageUrl(item.image)} alt={item.name} size="sm" />
                       <div className="flex-1 min-w-0">
                         <p className="text-[14px] font-medium text-foreground leading-tight">{item.name}</p>
                         <div className="flex items-center gap-1.5 mt-1">
-                          {item.productDiscount > 0 && <span className="text-[11px] text-muted-foreground line-through">{formatCurrency(item.originalPrice)}</span>}
                           <span className="text-[12px] text-muted-foreground">{formatCurrency(item.price)} each</span>
+                          {item.taxRate > 0 && <span className="text-[10px] bg-muted px-1 rounded">Tax {item.taxRate}%</span>}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -533,6 +630,23 @@ const POS = () => {
                         <span className="text-[14px] font-medium">{formatCurrency(item.price * item.quantity)}</span>
                         <button onClick={() => removeItem(item.productId, item.variantId)} className="text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
                       </div>
+                    </div>
+                    {/* Item Discount Input */}
+                    <div className="flex items-center gap-2 pl-11">
+                      <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                      <div className="relative flex-1 max-w-28">
+                        <input
+                          type="number"
+                          placeholder="Unit discount"
+                          value={item.itemDiscount || ""}
+                          onChange={(e) => setItemDiscount(item.productId, item.variantId, parseFloat(e.target.value) || 0)}
+                          className="h-7 w-full rounded border bg-background pl-2 pr-6 text-[12px] placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                        />
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">Amt</span>
+                      </div>
+                      {item.itemDiscount > 0 && (
+                        <span className="text-[11px] text-success line-through">{formatCurrency(item.originalPrice)}</span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -554,7 +668,8 @@ const POS = () => {
 
             <div className="space-y-1.5 pt-1">
               <div className="flex justify-between text-[14px]"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">{formatCurrency(subtotal)}</span></div>
-              {cartDiscountAmt > 0 && <div className="flex justify-between text-[14px]"><span className="text-success">Discount</span><span className="text-success font-medium">-{formatCurrency(cartDiscountAmt)}</span></div>}
+              {itemDiscountsTotal > 0 && <div className="flex justify-between text-[14px]"><span className="text-success">Item Discounts</span><span className="text-success font-medium">-{formatCurrency(itemDiscountsTotal)}</span></div>}
+              {globalDiscountAmt > 0 && <div className="flex justify-between text-[14px]"><span className="text-success">Cart Discount</span><span className="text-success font-medium">-{formatCurrency(globalDiscountAmt)}</span></div>}
               <div className="flex justify-between text-[14px]"><span className="text-muted-foreground">Tax</span><span className="font-medium">{formatCurrency(taxTotal)}</span></div>
               <div className="flex justify-between text-[16px] font-semibold border-t pt-2"><span>Total</span><span className="text-primary">{formatCurrency(total)}</span></div>
             </div>
@@ -567,6 +682,35 @@ const POS = () => {
             </div>
           </div>
         </Card>
+
+        {/* Variant Picker Dialog */}
+        <Dialog open={variantPickerOpen} onOpenChange={setVariantPickerOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Select Option: {pickingProduct?.productName}</DialogTitle>
+            </DialogHeader>
+            <div className="grid grid-cols-1 gap-2 py-4">
+              {pickingProduct?.variants?.map((v) => {
+                const price = v.priceHistory?.[v.priceHistory?.length - 1]?.sellingPrice || 0;
+                const attrStr = v.attributes?.map(a => `${a.name}: ${a.value}`).join(" | ");
+                return (
+                  <button
+                    key={v._id || v.id}
+                    onClick={() => addToCart(pickingProduct, v._id || v.id)}
+                    disabled={v.stock === 0}
+                    className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors disabled:opacity-50"
+                  >
+                    <div className="text-left">
+                      <p className="text-[14px] font-medium">{attrStr || 'Standard'}</p>
+                      <p className="text-[12px] text-muted-foreground">SKU: {v.sku} | Stock: {v.stock}</p>
+                    </div>
+                    <p className="text-[14px] font-bold text-primary">{formatCurrency(price)}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Payment Dialog */}
         <Dialog open={paymentOpen} onOpenChange={(open) => { if (!isSaleProcessing) { setPaymentOpen(open); if (!open) { setSelectedPaymentMethod(null); setCashReceived(""); } } }}>
