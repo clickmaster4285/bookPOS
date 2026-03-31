@@ -15,7 +15,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Bookmark,
-  Tag
+  Tag,
+  Store
 } from "lucide-react";
 import NavLink from "./NavLink";
 import {
@@ -31,6 +32,7 @@ import {
   SidebarRail
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { useSettings } from "@/hooks/useSettings";
 
 const navItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -49,19 +51,54 @@ const navItems = [
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
+const LogoDisplay = ({ logoUrl, companyName, isCollapsed }) => {
+  if (isCollapsed) {
+    return (
+      <div className="flex items-center justify-center w-8 h-8 mx-auto">
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={companyName}
+            className="w-6 h-6 object-contain"
+          />
+        ) : (
+          <Store className="h-5 w-5 text-primary" />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 ml-2 overflow-hidden">
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt={companyName}
+          className="w-7 h-7 object-contain shrink-0"
+        />
+      ) : (
+        <Store className="h-6 w-6 text-primary shrink-0" />
+      )}
+      <span className="text-[15px] font-bold text-primary tracking-tight truncate">
+        {companyName || 'BookStore POS'}
+      </span>
+    </div>
+  );
+};
+
 export default function AppSidebar() {
   const { state, toggleSidebar } = useSidebar();
+  const { logoUrl, companyInfo, isLoading } = useSettings();
   const isCollapsed = state === "collapsed";
 
   return (
     <Sidebar collapsible="icon" className="border-r shrink-0">
       <div className="flex h-14 items-center justify-between px-3 border-b">
-        {!isCollapsed && (
-          <span className="text-[16px] font-bold text-primary tracking-tight truncate ml-2">
-            📚 BookStore POS
-          </span>
-        )}
-        {isCollapsed && <span className="text-lg mx-auto">📚</span>}
+        <LogoDisplay
+          logoUrl={logoUrl}
+          companyName={companyInfo.name}
+          isCollapsed={isCollapsed}
+        />
         <Button
           variant="ghost"
           size="icon"

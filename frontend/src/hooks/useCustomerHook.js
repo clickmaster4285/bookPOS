@@ -1,7 +1,7 @@
 // frontend/hooks/useCustomerHook.js
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { usePermissions } from './usePermissions';
+import { useAuth } from './useAuth';
 import {
   useCreateCustomer,
   useUpdateCustomer,
@@ -9,7 +9,7 @@ import {
 } from '@/features/customer.api';
 
 export const useCustomerHook = (initialCustomerData = null) => {
-  const { customerManagement } = usePermissions();
+  const { user } = useAuth();
   const isEditMode = !!initialCustomerData?._id;
 
   const createCustomerMutation = useCreateCustomer();
@@ -82,11 +82,10 @@ export const useCustomerHook = (initialCustomerData = null) => {
   }, []);
 
   const handleSave = useCallback(async (onSuccessCallback) => {
-    const hasPermission = isEditMode ? customerManagement.database.update : customerManagement.database.create;
-    
-    if (!hasPermission) {
-      toast.error('Permission Denied', {
-        description: `You do not have permission to ${isEditMode ? 'update' : 'create'} customers.`,
+    // Basic permission check - if we have a user, they can create/update customers
+    if (!user) {
+      toast.error('Authentication Error', {
+        description: `You must be logged in to ${isEditMode ? 'update' : 'create'} customers.`,
       });
       return;
     }
@@ -103,15 +102,19 @@ export const useCustomerHook = (initialCustomerData = null) => {
         toast.success('Customer created successfully.', { id: toastId });
       }
       
-      if (onSuccessCallback) onSuccessCallback(response.data);
-      return response.data;
+      const savedCustomer = response.data.data || response.data;
+      if (onSuccessCallback) onSuccessCallback(savedCustomer);
+      return savedCustomer;
     } catch (err) {
+      // Conflict: Customer with phone/email already exists
       if (err.response?.status === 409 && !isEditMode) {
         toast.dismiss(toastId);
+        const existingData = err.response.data.data;
+        if (onSuccessCallback) onSuccessCallback(existingData);
         return { 
           conflict: true, 
           message: err.response.data.message, 
-          existingCustomer: err.response.data.data 
+          existingCustomer: existingData 
         };
       }
       
@@ -121,10 +124,11 @@ export const useCustomerHook = (initialCustomerData = null) => {
       });
       throw err;
     }
-  }, [isEditMode, formData, initialCustomerData, createCustomerMutation, updateCustomerMutation, customerManagement.database]);
+  }, [isEditMode, formData, initialCustomerData, createCustomerMutation, updateCustomerMutation, user]);
 
   return {
     formData,
+    setFormData,
     updateFormField,
     handleSave,
     createCustomerMutation,

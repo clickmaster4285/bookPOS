@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, } from "recharts";
-import { ShoppingCart, Package, TrendingUp, CreditCard, } from "lucide-react";
+import { CreditCard, Package, ShoppingCart, TrendingUp, } from "lucide-react";
+import { useSettings } from "@/hooks/useSettings";
 import { getFromStorage, STORAGE_KEYS } from "@/lib/storage";
 import { defaultProducts } from "@/lib/seedData";
 const inventoryData = [
@@ -16,6 +17,7 @@ const inventoryData = [
 ];
 const Index = () => {
   const navigate = useNavigate();
+  const { formatCurrency, currency } = useSettings();
   const [products, setProducts] = useState([]);
   const [sales, setSales] = useState([]);
   useEffect(() => {
@@ -86,10 +88,10 @@ const Index = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
         {[
-          { label: "Total Revenue", value: `$${totalRevenue.toFixed(2)}`, icon: CreditCard, color: "from-primary to-secondary" },
+          { label: "Total Revenue", value: `${formatCurrency(totalRevenue)}`, icon: CreditCard, color: "from-primary to-secondary" },
           { label: "Total Sales", value: `${sales.length}`, icon: ShoppingCart, color: "from-secondary to-primary" },
           { label: "Units Sold", value: `${totalUnitsSold}`, icon: Package, color: "from-accent to-primary" },
-          { label: "Profit", value: `$${profit.toFixed(2)}`, icon: TrendingUp, color: "from-green-500 to-lime-400" },
+          { label: "Profit", value: `${formatCurrency(profit)}`, icon: TrendingUp, color: "from-green-500 to-lime-400" },
         ].map((tile) => (<motion.div key={tile.label} whileHover={{ y: -4 }} className="bg-white/10 border border-white/20 backdrop-blur-xl rounded-2xl p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <div>

@@ -1,7 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { BookOpen, BarChart3, Users, Zap, ArrowRight, ShieldCheck, ShoppingCart, CheckCircle2, Globe, Sparkles, Database, MessageSquare, Star, Headphones, TrendingUp, Mail, Phone, MapPin, X } from "lucide-react";
+import { BookOpen, BarChart3, Users, Zap, ArrowRight, ShieldCheck, ShoppingCart, CheckCircle2, Globe, Sparkles, Database, MessageSquare, Star, Headphones, TrendingUp, Mail, Phone, MapPin, X, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSettings } from "@/hooks/useSettings";
+
 const ScrollReveal = ({ children, delay = 0 }) => (<motion.div initial={{ y: 40, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.8, delay, ease: [0.21, 0.47, 0.32, 0.98] }}>
   {children}
 </motion.div>);
@@ -10,8 +12,35 @@ const AbstractShape = ({ className, delay = 0 }) => (<motion.div initial={{ opac
   scale: [1, 1.1, 1],
   rotate: [0, 90, 180, 270, 360]
 }} transition={{ duration: 25, repeat: Infinity, delay, ease: "linear" }} className={`absolute rounded-full blur-25 pointer-events-none ${className}`} />);
+
+const LogoDisplay = ({ logoUrl, companyName, size = "large" }) => {
+  const iconSize = size === "large" ? "h-6 w-6" : "h-5 w-5";
+  const containerSize = size === "large" ? "p-2.5" : "p-2";
+  const textSize = size === "large" ? "text-2xl" : "text-xl";
+
+  return (
+    <div className="flex items-center gap-3">
+      <div className={`bg-primary ${containerSize} rounded-xl shadow-lg shadow-primary/10 flex items-center justify-center`}>
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={companyName}
+            className={`${iconSize} object-contain`}
+          />
+        ) : (
+          <Store className={`${iconSize} text-primary-foreground`} />
+        )}
+      </div>
+      <span className={`${textSize} font-bold tracking-tighter font-heading text-foreground`}>
+        {companyName || 'BookStore'}<span className="text-primary italic">POS</span>
+      </span>
+    </div>
+  );
+};
+
 const Landing = () => {
   const navigate = useNavigate();
+  const { logoUrl, companyInfo, formatCurrency } = useSettings();
   const { scrollYProgress } = useScroll();
   const heroScale = useTransform(scrollYProgress, [0, 0.2], [1, 1.1]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
@@ -19,14 +48,7 @@ const Landing = () => {
     {/* Navigation */}
     <nav className="fixed top-0 w-full z-50 bg-background/70 backdrop-blur-2xl border-b border-primary/5">
       <div className="container mx-auto px-6 h-20 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-primary p-2.5 rounded-xl shadow-lg shadow-primary/10">
-            <BookOpen className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-bold tracking-tighter font-heading text-foreground">
-            BookStore<span className="text-primary italic">POS</span>
-          </span>
-        </div>
+        <LogoDisplay logoUrl={logoUrl} companyName={companyInfo.name} />
         <div className="hidden lg:flex items-center gap-10">
           {["Features", "Solutions", "Testimonials", "Support"].map((item) => (<a key={item} href={`#${item.toLowerCase()}`} className="text-sm font-bold text-muted-foreground hover:text-primary transition-colors tracking-wide">
             {item}
@@ -266,19 +288,19 @@ const Landing = () => {
                     <div className="bg-white/10 p-4 rounded-2xl group-hover:bg-white/20 transition-colors">
                       <Mail className="h-6 w-6" />
                     </div>
-                    <span className="text-lg font-bold">hello@bookstorepos.com</span>
+                    <span className="text-lg font-bold">{companyInfo.email || 'hello@bookstorepos.com'}</span>
                   </div>
                   <div className="flex items-center gap-6 group cursor-pointer">
                     <div className="bg-white/10 p-4 rounded-2xl group-hover:bg-white/20 transition-colors">
                       <Phone className="h-6 w-6" />
                     </div>
-                    <span className="text-lg font-bold">+1 (888) EMERALD</span>
+                    <span className="text-lg font-bold">{companyInfo.phone || '+1 (888) EMERALD'}</span>
                   </div>
                   <div className="flex items-center gap-6 group cursor-pointer">
                     <div className="bg-white/10 p-4 rounded-2xl group-hover:bg-white/20 transition-colors">
                       <MapPin className="h-6 w-6" />
                     </div>
-                    <span className="text-lg font-bold">New York • London • Tokyo</span>
+                    <span className="text-lg font-bold">{companyInfo.address || 'New York • London • Tokyo'}</span>
                   </div>
                 </div>
               </div>
@@ -325,10 +347,16 @@ const Landing = () => {
         <div className="grid md:grid-cols-4 gap-20 mb-32">
           <div className="col-span-2">
             <div className="flex items-center gap-3 mb-10">
-              <div className="bg-primary p-2.5 rounded-xl">
-                <BookOpen className="h-6 w-6 text-primary-foreground" />
+              <div className="bg-primary p-2.5 rounded-xl flex items-center justify-center">
+                {logoUrl ? (
+                  <img src={logoUrl} alt={companyInfo.name} className="h-6 w-6 object-contain" />
+                ) : (
+                  <Store className="h-6 w-6 text-primary-foreground" />
+                )}
               </div>
-              <span className="text-2xl font-bold tracking-tighter">BookStore<span className="text-primary italic">POS</span></span>
+              <span className="text-2xl font-bold tracking-tighter">
+                {companyInfo.name || 'BookStore'}<span className="text-primary italic">POS</span>
+              </span>
             </div>
             <p className="text-xl text-muted-foreground max-w-sm leading-relaxed font-medium">
               The most advanced point of sale system ever created for the literary world. Designed for the bookstores of tomorrow.

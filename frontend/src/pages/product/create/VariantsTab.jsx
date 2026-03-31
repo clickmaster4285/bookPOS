@@ -6,18 +6,26 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import FormField from "@/components/FormField";
 import { getImageUrl } from "@/lib/utils";
+import { useSettings } from "@/hooks/useSettings";
+import { DEFAULT_ATTRIBUTES } from "@/constants/attributes";
 
 const VariantsTab = ({
   formData,
   addVariant,
   removeVariant,
   updateVariantField,
+  addVariantAttribute,
+  removeVariantAttribute,
+  updateVariantAttribute,
   handleImageChange,
   removeImage,
   setIsSupplierModalOpen,
   supplierOptions,
   isEditMode
 }) => {
+  const { currency } = useSettings();
+  const currencySymbol = currency?.symbol || '$';
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -126,13 +134,13 @@ const VariantsTab = ({
                     </div>
 
                     <FormField
-                      label="Buying Price"
+                      label={`Buying Price (${currencySymbol})`}
                       type="number"
                       value={variant.buyingPrice}
                       onChange={(val) => updateVariantField(vIdx, "buyingPrice", Number(val))}
                     />
                     <FormField
-                      label="Selling Price"
+                      label={`Selling Price (${currencySymbol})`}
                       type="number"
                       value={variant.sellingPrice}
                       onChange={(val) => updateVariantField(vIdx, "sellingPrice", Number(val))}
@@ -204,6 +212,80 @@ const VariantsTab = ({
                       value={variant.maxStockLevel}
                       onChange={(val) => updateVariantField(vIdx, "maxStockLevel", Number(val))}
                     />
+
+                    {/* Variant Attributes Section */}
+                    <div className="md:col-span-3 space-y-4 pt-4 border-t border-muted-foreground/10">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <History className="h-4 w-4 text-primary" />
+                          <h4 className="text-sm font-semibold text-primary">Variant Attributes</h4>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => addVariantAttribute(vIdx)}
+                          className="h-7 text-[11px] gap-1 px-2 border-primary/30"
+                        >
+                          <Plus className="h-3 w-3" /> Add Attribute
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3">
+                        {variant.attributes?.map((attr, aIdx) => (
+                          <div key={aIdx} className="flex items-end gap-3 group/attr animate-in fade-in slide-in-from-top-1 duration-200">
+                            <div className="flex-1">
+                              <Label className="text-[11px] mb-1.5 block">Attribute Key</Label>
+                              <select 
+                                className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:ring-1 ring-primary outline-none"
+                                value={attr.key}
+                                onChange={(e) => updateVariantAttribute(vIdx, aIdx, "key", e.target.value)}
+                              >
+                                <option value="">Custom Key...</option>
+                                {DEFAULT_ATTRIBUTES.map(d => (
+                                  <option key={d.key} value={d.key}>{d.key}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="flex-1">
+                              <Label className="text-[11px] mb-1.5 block">Value</Label>
+                              {DEFAULT_ATTRIBUTES.find(d => d.key === attr.key) ? (
+                                <select 
+                                  className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:ring-1 ring-primary outline-none"
+                                  value={attr.value}
+                                  onChange={(e) => updateVariantAttribute(vIdx, aIdx, "value", e.target.value)}
+                                >
+                                  <option value="">Select Value...</option>
+                                  {DEFAULT_ATTRIBUTES.find(d => d.key === attr.key).options.map(o => (
+                                    <option key={o} value={o}>{o}</option>
+                                  ))}
+                                  <option value="CUSTOM">Custom...</option>
+                                </select>
+                              ) : (
+                                <input 
+                                  className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:ring-1 ring-primary outline-none"
+                                  placeholder="Enter value"
+                                  value={attr.value}
+                                  onChange={(e) => updateVariantAttribute(vIdx, aIdx, "value", e.target.value)}
+                                />
+                              )}
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              onClick={() => removeVariantAttribute(vIdx, aIdx)}
+                              className="h-9 w-9 text-muted-foreground hover:text-destructive opacity-0 group-hover/attr:opacity-100 transition-opacity"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                        {(!variant.attributes || variant.attributes.length === 0) && (
+                          <div className="text-center py-4 border-2 border-dashed rounded-xl bg-muted/10 text-muted-foreground">
+                            <p className="text-xs">No attributes added. Add attributes like Class, Board, Binding, or Language.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

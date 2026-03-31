@@ -31,9 +31,17 @@ import {
   FormLabel, 
   FormMessage 
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { useSettings } from '@/hooks/useSettings';
 import { useUpdateSettings, useUpdateProfile } from '@/features/settings.api';
 import { useAuth } from '@/hooks/useAuth';
+import { CURRENCIES } from '@/constants/currencies';
 
 const settingsSchema = z.object({
   companyName: z.string().min(1, "Company name is required"),
@@ -81,8 +89,8 @@ const profileSchema = z.object({
 
 const Settings = () => {
   const { settings, logoUrl, isLoading } = useSettings();
-  const { updateSettings, isPending: isUpdatingSettings } = useUpdateSettings();
-  const { updateProfile, isPending: isUpdatingProfile } = useUpdateProfile();
+  const { mutate: updateSettings, isPending: isUpdatingSettings } = useUpdateSettings();
+  const { mutate: updateProfile, isPending: isUpdatingProfile } = useUpdateProfile();
   const { user } = useAuth();
   
   const [logoFile, setLogoFile] = useState(null);
@@ -200,7 +208,7 @@ const Settings = () => {
 
   if (isLoading) {
     return (
-      <div className="flex h-[400px] items-center justify-center">
+      <div className="flex h-100 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -214,7 +222,7 @@ const Settings = () => {
       </div>
 
       <Tabs defaultValue="general" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
+        <TabsList className="grid w-full grid-cols-4 lg:w-150">
           <TabsTrigger value="general" className="flex items-center gap-2">
             <Store className="h-4 w-4" />
             <span className="hidden sm:inline">General</span>
@@ -234,7 +242,7 @@ const Settings = () => {
         </TabsList>
 
         <Form {...settingsForm}>
-          <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit)}>
+          <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit, (errors) => console.log('Settings Form Errors:', errors))}>
             {/* General Settings */}
             <TabsContent value="general" className="space-y-4">
               <Card>
@@ -267,7 +275,7 @@ const Settings = () => {
                           <FormItem>
                             <FormLabel>Address</FormLabel>
                             <FormControl>
-                              <Textarea placeholder="Enter store address" {...field} />
+                              <Textarea placeholder="Enter store address" className="min-h-24 resize-none bg-muted/20 focus:bg-background transition-colors" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -415,7 +423,7 @@ const Settings = () => {
                         <FormControl>
                           <Textarea 
                             placeholder="e.g., Goods once sold are not returnable without a valid receipt." 
-                            className="min-h-[100px]"
+                            className="min-h-25"
                             {...field} 
                           />
                         </FormControl>
@@ -496,10 +504,31 @@ const Settings = () => {
                       name="currency"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Currency Code</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g., USD, EUR, PKR" {...field} />
-                          </FormControl>
+                          <FormLabel>Currency</FormLabel>
+                          <Select 
+                            onValueChange={(val) => {
+                              field.onChange(val);
+                              const selected = CURRENCIES.find(c => c.code === val);
+                              if (selected) {
+                                settingsForm.setValue('currencySymbol', selected.symbol);
+                              }
+                            }} 
+                            defaultValue={field.value}
+                            value={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select Currency" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="max-h-75">
+                              {CURRENCIES.map((c) => (
+                                <SelectItem key={c.code} value={c.code}>
+                                  {c.name} ({c.code})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -513,6 +542,9 @@ const Settings = () => {
                           <FormControl>
                             <Input placeholder="e.g., $, €, Rs." {...field} />
                           </FormControl>
+                          <FormDescription>
+                            Automatically set from currency, but can be customized.
+                          </FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -552,7 +584,7 @@ const Settings = () => {
         {/* Profile Settings */}
         <TabsContent value="profile" className="space-y-4">
           <Form {...profileForm}>
-            <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
+            <form onSubmit={profileForm.handleSubmit(onProfileSubmit, (errors) => console.log('Profile Form Errors:', errors))}>
               <Card>
                 <CardHeader>
                   <CardTitle>Account Information</CardTitle>

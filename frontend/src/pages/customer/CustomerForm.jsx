@@ -1,55 +1,214 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, User, Phone, Mail, MapPin, Save, X, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import FormField from "@/components/FormField";
 import FormSection from "@/components/FormSection";
-import { toast } from "@/hooks/use-toast";
-import { addToStorage, generateId, STORAGE_KEYS } from "@/lib/storage";
-const CustomerNew = () => {
-    const navigate = useNavigate();
-    const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", loyaltyPoints: "", creditBalance: "" });
-    const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
-    const handleSave = () => {
-        if (!form.name) {
-            toast({ title: "Validation Error", description: "Customer name is required.", variant: "destructive" });
-            return;
-        }
-        const customer = {
-            id: generateId(), name: form.name, phone: form.phone, email: form.email, address: form.address,
-            purchases: 0, points: parseInt(form.loyaltyPoints) || 0, creditBalance: parseFloat(form.creditBalance) || 0,
-        };
-        addToStorage(STORAGE_KEYS.CUSTOMERS, customer);
-        toast({ title: "Customer Created", description: `"${form.name}" has been added.` });
+import { useCustomerHook } from "@/hooks/useCustomerHook";
+import { useGetCustomerById } from "@/features/customer.api";
+
+const CustomerForm = ({ onSuccess, isModal = false, initialData = null }) => {
+  const navigate = useNavigate();
+  const { id } = useParams();
+  
+  // If not in modal and has ID, fetch data for editing
+  const { data: customerData, isLoading: isFetching } = useGetCustomerById(id && !isModal ? id : null);
+  
+  const {
+    formData,
+    setFormData,
+    updateFormField,
+    handleSave,
+    isEditMode,
+  } = useCustomerHook(initialData || customerData?.data);
+
+  const onSave = async () => {
+    const saved = await handleSave((data) => {
+      if (onSuccess) {
+        onSuccess(data);
+      } else if (!isModal) {
         navigate("/customers");
-    };
-    return (<div className="space-y-6 max-w-4xl">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/customers")}><ArrowLeft className="h-4 w-4"/></Button>
-        <div><h1 className="page-title">New Customer</h1><p className="text-[14px] text-muted-foreground mt-0.5">Add a new customer profile</p></div>
-      </div>
-      <Card className="border">
-        <CardContent className="p-6 space-y-8">
-          <FormSection title="Contact Information">
-            <FormField label="Full Name" required placeholder="John Doe" value={form.name} onChange={set("name")}/>
-            <FormField label="Phone" type="tel" placeholder="(555) 123-4567" value={form.phone} onChange={set("phone")}/>
-            <FormField label="Email" type="email" placeholder="john@example.com" value={form.email} onChange={set("email")}/>
-            <FormField label="Address" fieldType="textarea" placeholder="Street address..." value={form.address} onChange={set("address")}/>
-          </FormSection>
-          <Separator />
-          <FormSection title="Loyalty & Credit">
-            <FormField label="Loyalty Points" type="number" placeholder="0" value={form.loyaltyPoints} onChange={set("loyaltyPoints")} helper="Starting loyalty points balance"/>
-            <FormField label="Credit Balance" type="number" placeholder="0.00" value={form.creditBalance} onChange={set("creditBalance")} helper="Store credit in dollars"/>
-          </FormSection>
-          <Separator />
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => navigate("/customers")}>Cancel</Button>
-            <Button onClick={handleSave}>Save Customer</Button>
+      }
+    });
+  };
+
+  if (isFetching) {
+    return <div className="p-12 text-center text-muted-foreground">Loading customer data...</div>;
+  }
+
+  const containerClasses = isModal ? "space-y-6" : "space-y-6 max-w-4xl pb-12";
+
+  return (
+    <div className={containerClasses}>
+      {!isModal && (
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/customers")} className="rounded-full">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h1 className="page-title text-3xl font-bold tracking-tight">
+              {isEditMode ? "Edit Customer" : "New Customer"}
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              {isEditMode ? "Update profile and preferences." : "Create a new customer profile."}
+            </p>
           </div>
+        </div>
+      )}
+
+      <Card className={isModal ? "border-none shadow-none" : "border-none shadow-lg"}>
+        <CardContent className={isModal ? "p-0 space-y-6" : "p-8 space-y-8"}>
+          <FormSection title="Identity & Contact">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField 
+                label="First Name" 
+                required 
+                placeholder="John" 
+                value={formData.firstName} 
+                onChange={(val) => updateFormField("firstName", val)}
+              />
+              <FormField 
+                label="Last Name" 
+                placeholder="Doe" 
+                value={formData.lastName} 
+                onChange={(val) => updateFormField("lastName", val)}
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField 
+                label="Primary Phone" 
+                type="tel" 
+                required
+                placeholder="+92 300 1234567" 
+                value={formData.phonePrimary} 
+                onChange={(val) => updateFormField("phonePrimary", val)}
+              />
+              <FormField 
+                label="Alternate Phone" 
+                type="tel" 
+                placeholder="Optional" 
+                value={formData.phoneAlternate} 
+                onChange={(val) => updateFormField("phoneAlternate", val)}
+              />
+            </div>
+            <FormField 
+              label="Email Address" 
+              type="email" 
+              placeholder="customer@example.com" 
+              value={formData.email} 
+              onChange={(val) => updateFormField("email", val)}
+            />
+          </FormSection>
+
+          <Separator className="opacity-50" />
+
+          <FormSection title="Address Details">
+            <FormField 
+              label="Street Address" 
+              placeholder="123 Main St, Apartment 4" 
+              value={formData.streetAddress} 
+              onChange={(val) => updateFormField("streetAddress", val)}
+            />
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <FormField 
+                label="City" 
+                placeholder="Lahore" 
+                value={formData.city} 
+                onChange={(val) => updateFormField("city", val)}
+              />
+              <FormField 
+                label="State/Province" 
+                placeholder="Punjab" 
+                value={formData.state} 
+                onChange={(val) => updateFormField("state", val)}
+              />
+              <FormField 
+                label="Zip Code" 
+                placeholder="54000" 
+                value={formData.zip} 
+                onChange={(val) => updateFormField("zip", val)}
+              />
+            </div>
+          </FormSection>
+
+          <Separator className="opacity-50" />
+
+          <FormSection title="Loyalty & Preferences">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField 
+                label="Customer Group" 
+                fieldType="select"
+                options={[
+                  { value: "Regular", label: "Regular" },
+                  { value: "Silver", label: "Silver" },
+                  { value: "Gold", label: "Gold" },
+                  { value: "Platinum", label: "Platinum" },
+                  { value: "Staff", label: "Staff" }
+                ]}
+                value={formData.customerGroup} 
+                onChange={(val) => updateFormField("customerGroup", val)}
+              />
+              <div className="space-y-4 pt-2">
+                <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4" /> Communication Prefs
+                </p>
+                <div className="flex flex-wrap gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={formData.communicationEmail} 
+                      onChange={(e) => updateFormField("communicationEmail", e.target.checked)}
+                      className="rounded border-primary text-primary focus:ring-primary h-4 w-4"
+                    />
+                    <span className="text-sm">Email</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={formData.communicationSms} 
+                      onChange={(e) => updateFormField("communicationSms", e.target.checked)}
+                      className="rounded border-primary text-primary focus:ring-primary h-4 w-4"
+                    />
+                    <span className="text-sm">SMS</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <FormField 
+              label="Preferences / Notes" 
+              fieldType="textarea" 
+              placeholder="Any specific customer requests or notes..." 
+              value={formData.preferences} 
+              onChange={(val) => updateFormField("preferences", val)}
+            />
+          </FormSection>
+
+          {!isModal && (
+            <div className="flex justify-end gap-3 pt-6">
+              <Button variant="outline" onClick={() => navigate("/customers")} className="px-8">
+                Cancel
+              </Button>
+              <Button onClick={onSave} className="px-8 shadow-lg shadow-primary/20">
+                <Save className="h-4 w-4 mr-2" />
+                {isEditMode ? "Update Profile" : "Create Customer"}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
-    </div>);
+      
+      {isModal && (
+        <div className="flex justify-end gap-3 pt-2">
+          <Button onClick={onSave} className="w-full shadow-lg shadow-primary/20">
+            <Save className="h-4 w-4 mr-2" />
+            {isEditMode ? "Update Profile" : "Create Customer"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 };
-export default CustomerNew;
+
+export default CustomerForm;

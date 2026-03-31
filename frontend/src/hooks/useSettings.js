@@ -1,15 +1,12 @@
 import { useMemo } from 'react';
 import { useGetSettings } from '@/features/settings.api';
+import { getImageUrl } from '@/lib/utils';
 
 export const useSettings = () => {
   const { data: settings, isLoading, isError, refetch } = useGetSettings();
 
   const logoUrl = useMemo(() => {
-    if (!settings?.logo) return null;
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000/api';
-    // Remove /api if it exists at the end to get the base URL for static files
-    const baseUrl = backendUrl.replace(/\/api\/?$/, '');
-    return `${baseUrl}/${settings.logo}`;
+    return getImageUrl(settings?.logo);
   }, [settings?.logo]);
 
   const companyInfo = useMemo(() => ({

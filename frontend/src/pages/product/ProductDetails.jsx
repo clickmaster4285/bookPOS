@@ -7,10 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProductImage from "@/components/ProductImage";
 import { useGetProductById } from "@/features/product.api";
+import { useSettings } from "@/hooks/useSettings";
 import { getImageUrl } from "@/lib/utils";
 import { format } from "date-fns";
 
 const ProductDetails = () => {
+  const { currency } = useSettings();
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -185,15 +187,15 @@ const ProductDetails = () => {
                         <div className="flex flex-col gap-1">
                           <div className="flex justify-between text-sm">
                             <span>Buying:</span>
-                            <span className="font-medium">${variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice?.toFixed(2) || "0.00"}</span>
+                            <span className="font-medium">{currency.symbol}{variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice?.toFixed(2) || "0.00"}</span>
                           </div>
                           <div className="flex justify-between text-sm">
                             <span>Selling:</span>
-                            <span className="font-bold text-primary">${variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice?.toFixed(2)}</span>
+                            <span className="font-bold text-primary">{currency.symbol}{variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice?.toFixed(2)}</span>
                           </div>
                           <div className="flex justify-between text-xs text-success bg-success/5 p-1 rounded mt-1">
                             <span>Margin:</span>
-                            <span>${((variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice || 0) - (variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice || 0)).toFixed(2)}</span>
+                            <span>{currency.symbol}{((variant.priceHistory?.[variant.priceHistory.length - 1]?.sellingPrice || 0) - (variant.priceHistory?.[variant.priceHistory.length - 1]?.buyingPrice || 0)).toFixed(2)}</span>
                           </div>
                         </div>
                       </div>
@@ -213,6 +215,21 @@ const ProductDetails = () => {
                             <span>Max Level:</span>
                             <span>{variant.maxStockLevel}</span>
                           </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attributes</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {variant.attributes?.length > 0 ? (
+                            variant.attributes.map((attr, aIdx) => (
+                              <Badge key={aIdx} variant="secondary" className="text-[10px] bg-muted/50 border-muted">
+                                <span className="text-muted-foreground mr-1">{attr.key}:</span> {attr.value}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-xs text-muted-foreground italic">No attributes</span>
+                          )}
                         </div>
                       </div>
 
@@ -328,13 +345,13 @@ const ProductDetails = () => {
                           </td>
                           <td className="px-6 py-4 font-medium">{entry.sku}</td>
                           <td className="px-6 py-4 text-right font-medium">
-                            ${entry.buyingPrice?.toFixed(2) || "0.00"}
+                            {currency.symbol}{entry.buyingPrice?.toFixed(2) || "0.00"}
                           </td>
                           <td className="px-6 py-4 text-right font-bold text-primary">
-                            ${entry.sellingPrice?.toFixed(2) || "0.00"}
+                            {currency.symbol}{entry.sellingPrice?.toFixed(2) || "0.00"}
                           </td>
                           <td className={`px-6 py-4 text-right font-medium ${margin > 0 ? "text-success" : "text-destructive"}`}>
-                            ${margin.toFixed(2)}
+                            {currency.symbol}{margin.toFixed(2)}
                           </td>
                           <td className="px-6 py-4 text-muted-foreground">
                             {entry.changedBy?.firstName} {entry.changedBy?.lastName}
@@ -365,6 +382,6 @@ const ProductDetails = () => {
       </Tabs>
     </div>
   );
-};
+}; 
 
 export default ProductDetails;

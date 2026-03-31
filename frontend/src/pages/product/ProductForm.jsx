@@ -23,6 +23,9 @@ const ProductForm = () => {
     formData,
     updateFormField,
     updateVariantField,
+    addVariantAttribute,
+    removeVariantAttribute,
+    updateVariantAttribute,
     addVariant,
     removeVariant,
     handleSave,
@@ -132,6 +135,9 @@ const ProductForm = () => {
             addVariant={addVariant}
             removeVariant={removeVariant}
             updateVariantField={updateVariantField}
+            addVariantAttribute={addVariantAttribute}
+            removeVariantAttribute={removeVariantAttribute}
+            updateVariantAttribute={updateVariantAttribute}
             handleImageChange={handleImageChange}
             removeImage={removeImage}
             setIsSupplierModalOpen={setIsSupplierModalOpen}

@@ -32,13 +32,14 @@ const generateBillNumber = async () => {
 // Create a new sale
 exports.createSale = async (req, res) => {
     try {
-        const { 
-            items, 
-            globalDiscountPercent = 0, 
-            paymentMethod, 
+        const {
+            items,
+            globalDiscountPercent = 0,
+            paymentMethod,
             customer, // New: customer ID
-            customerName, 
-            customerPhone 
+            customerName,
+            customerPhone,
+            amountReceived = 0
         } = req.body;
         const cashierId = req.user._id;
         const maxAllowedDiscount = req.user.transactionLimits?.maxDiscountPercent || 0;
@@ -141,7 +142,10 @@ exports.createSale = async (req, res) => {
         const totalAmount = totalSubtotal + totalTax;
         const globalDiscountAmount = (totalSubtotal * globalDiscountPercent) / 100;
         const finalAmount = totalAmount - globalDiscountAmount;
-        
+
+        // Calculate change amount for cash payments
+        const changeAmount = paymentMethod === 'CASH' ? Math.max(0, amountReceived - finalAmount) : 0;
+
         const billNumber = await generateBillNumber();
 
         // 2. Create the Sale record
@@ -156,10 +160,10 @@ exports.createSale = async (req, res) => {
             finalAmount,
             paymentMethod,
             cashier: cashierId,
-            customer, 
+            customer,
             customerName,
             customerPhone,
-            amountReceived,
+            amountReceived: paymentMethod === 'CASH' ? amountReceived : finalAmount,
             changeAmount
         });
 

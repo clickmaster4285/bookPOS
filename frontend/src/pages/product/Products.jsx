@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProductImage from "@/components/ProductImage";
 import { useGetAllProducts, useDeleteProduct, useGetProductStats } from "@/features/product.api";
+import { useSettings } from "@/hooks/useSettings";
 import { toast } from "sonner";
 import { getImageUrl } from "@/lib/utils";
 import EmptyState from "@/components/EmptyState";
@@ -38,6 +39,7 @@ const StockBar = ({ stock, minLevel, maxLevel }) => {
 
 const Products = () => {
   const navigate = useNavigate();
+  const { currency } = useSettings();
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
@@ -214,7 +216,7 @@ const Products = () => {
                         const prices = p.variants?.map(v => v.priceHistory?.[v.priceHistory.length - 1]?.sellingPrice || 0) || [];
                         const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
                         const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
-                        const displayPrice = minPrice === maxPrice ? `$${minPrice.toFixed(2)}` : `$${minPrice.toFixed(2)} - $${maxPrice.toFixed(2)}`;
+                        const displayPrice = minPrice === maxPrice ? `${currency.symbol}${minPrice.toFixed(2)}` : `${currency.symbol}${minPrice.toFixed(2)} - ${currency.symbol}${maxPrice.toFixed(2)}`;
                         
                         return (
                           <tr key={p._id} className="hover:bg-muted/10 transition-colors">

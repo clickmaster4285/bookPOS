@@ -47,12 +47,13 @@ export const formatPhoneNumberForDisplay = (phoneNumber) => {
    return phoneNumber;
 };
 
-export const formatCurrency = (amount) => {
-  if (amount === undefined || amount === null) return 'Rs. 0.00';
+export const formatCurrency = (amount, symbol = '$') => {
+  if (amount === undefined || amount === null) return `${symbol} 0.00`;
   
-  return new Intl.NumberFormat('en-PK', {
-    style: 'currency',
-    currency: 'PKR',
-    minimumFractionDigits: 2
-  }).format(amount).replace('PKR', 'Rs.');
+  // Use a simple formatter that respects the provided symbol
+  const value = parseFloat(amount) || 0;
+  return `${symbol}${value.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
 };

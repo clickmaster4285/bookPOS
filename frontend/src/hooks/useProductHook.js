@@ -90,6 +90,36 @@ export const useProductHook = (productId = null) => {
     });
   }, []);
 
+  const addVariantAttribute = useCallback((variantIndex) => {
+    setFormData((prev) => {
+      const newVariants = [...prev.variants];
+      const attributes = [...(newVariants[variantIndex].attributes || [])];
+      attributes.push({ key: '', value: '' });
+      newVariants[variantIndex] = { ...newVariants[variantIndex], attributes };
+      return { ...prev, variants: newVariants };
+    });
+  }, []);
+
+  const removeVariantAttribute = useCallback((variantIndex, attributeIndex) => {
+    setFormData((prev) => {
+      const newVariants = [...prev.variants];
+      const attributes = [...(newVariants[variantIndex].attributes || [])];
+      attributes.splice(attributeIndex, 1);
+      newVariants[variantIndex] = { ...newVariants[variantIndex], attributes };
+      return { ...prev, variants: newVariants };
+    });
+  }, []);
+
+  const updateVariantAttribute = useCallback((variantIndex, attributeIndex, field, value) => {
+    setFormData((prev) => {
+      const newVariants = [...prev.variants];
+      const attributes = [...(newVariants[variantIndex].attributes || [])];
+      attributes[attributeIndex] = { ...attributes[attributeIndex], [field]: value };
+      newVariants[variantIndex] = { ...newVariants[variantIndex], attributes };
+      return { ...prev, variants: newVariants };
+    });
+  }, []);
+
   const addVariant = useCallback(() => {
     setFormData((prev) => ({
       ...prev,
@@ -172,6 +202,9 @@ export const useProductHook = (productId = null) => {
     setFormData,
     updateFormField,
     updateVariantField,
+    addVariantAttribute,
+    removeVariantAttribute,
+    updateVariantAttribute,
     addVariant,
     removeVariant,
     handleSave,
