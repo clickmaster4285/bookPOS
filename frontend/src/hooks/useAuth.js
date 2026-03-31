@@ -2,8 +2,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authAPI } from '@/features/auth.api';
 import { setAuthErrorRedirector } from '@/lib/api';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
+import { parseError } from '@/utils/errorHandler';
 
 export const useAuth = () => {
   const queryClient = useQueryClient();
@@ -12,10 +13,10 @@ export const useAuth = () => {
   const token = localStorage.getItem('token');
 
   // Query to get current user data - acts as our global state
-  const { 
-    data: user, 
-    isLoading, 
-    refetch 
+  const {
+    data: user,
+    isLoading,
+    refetch
   } = useQuery({
     queryKey: ['me'],
     queryFn: async () => {
@@ -35,11 +36,33 @@ export const useAuth = () => {
       localStorage.setItem('token', newToken);
       queryClient.setQueryData(['me'], newUser);
       toast.success('Successfully logged in');
-      
+
       navigate('/dashboard');
     },
     onError: (error) => {
-      toast.error(error.message || 'Login failed');
+      // Parse and display verbose error from backend
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 
@@ -64,9 +87,9 @@ export const useAuth = () => {
       if (status === 401) {
         localStorage.removeItem('token');
         queryClient.clear();
-        navigate('/login', { 
-          replace: true, 
-          state: { from: location, message: 'Session expired. Please login again.' } 
+        navigate('/login', {
+          replace: true,
+          state: { from: location, message: 'Session expired. Please login again.' }
         });
       }
     });

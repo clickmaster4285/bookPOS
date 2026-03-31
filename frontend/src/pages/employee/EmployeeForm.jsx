@@ -10,9 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FormField from "@/components/FormField";
 import FormSection from "@/components/FormSection";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useCreateStaff, useUpdateStaff, useGetUserById } from "@/features/users.api";
 import { defaultPermissions } from "@/lib/seedData";
+import { parseError, validateRequiredFields } from "@/utils/errorHandler";
 
 const roles = [
   { label: "Cashier", value: "cashier" },
@@ -202,8 +203,15 @@ const EmployeeForm = () => {
   };
 
   const handleSave = async () => {
-    if (!form.firstName || !form.role) {
-      toast({ title: "Validation Error", description: "First name and role are required.", variant: "destructive" });
+    // Validate required fields before submission
+    const requiredFields = ['firstName', 'role'];
+    const validation = validateRequiredFields(form, requiredFields);
+    
+    if (!validation.valid) {
+      toast.error('Missing Required Fields', {
+        description: `Please fill in: ${validation.missingFormatted.join(', ')}`,
+        duration: 4000,
+      });
       return;
     }
 
@@ -219,7 +227,7 @@ const EmployeeForm = () => {
         maxDiscountPercent: permissions.maxDiscountPercent
       }
     };
-    
+
     // For update, we want to keep the employment object structure
     if (isEdit) {
         delete payload.designation;
@@ -231,22 +239,44 @@ const EmployeeForm = () => {
     const mutation = isEdit ? updateStaff : createStaff;
     const mutationParams = isEdit ? { id, userData: payload } : payload;
 
-    mutation.mutate(mutationParams, {
-      onSuccess: () => {
-        toast({
-          title: isEdit ? "Staff Updated" : "Staff Added",
+    const toastId = toast.loading(isEdit ? 'Saving employee...' : 'Creating employee...');
+
+    mutation.mutateAsync(mutationParams)
+      .then(() => {
+        toast.success(isEdit ? 'Staff Updated' : 'Staff Added', {
+          id: toastId,
           description: `"${form.firstName}" has been ${isEdit ? 'updated' : 'added'}.`
         });
         navigate("/employees");
-      },
-      onError: (error) => {
-        toast({
-          title: "Error",
-          description: error?.response?.data?.message || `Failed to ${isEdit ? 'update' : 'add'} staff`,
-          variant: "destructive"
-        });
-      }
-    });
+      })
+      .catch((error) => {
+        toast.dismiss(toastId);
+        
+        // Parse and display verbose error
+        const parsedError = parseError(error);
+        
+        if (parsedError.fieldErrors.length > 0) {
+          // Show individual field errors
+          const errorList = parsedError.fieldErrors
+            .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+            .join('\n');
+          
+          toast.error(parsedError.title, {
+            description: parsedError.description,
+            duration: 5000,
+          });
+          
+          toast.error('Field Errors', {
+            description: errorList,
+            duration: 7000,
+          });
+        } else {
+          toast.error(parsedError.title, {
+            description: parsedError.description,
+            duration: 4000,
+          });
+        }
+      });
   };
 
   const permissionLabels = [

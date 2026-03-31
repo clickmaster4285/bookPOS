@@ -3,12 +3,16 @@ const Product = require('../models/product.model');
 const Counter = require('../models/counter.model');
 const DiscountPromotion = require('../models/discount.model');
 const mongoose = require('mongoose');
+const { checkRequiredFields, formatJoiError } = require('../utils/errorFormatter');
+
+// Required fields for creating a sale
+const REQUIRED_FIELDS = ['items', 'paymentMethod'];
 
 // Helper to generate bill number: SALE-YYYYMMDD-[BASE36_SERIAL]
 const generateBillNumber = async () => {
     const today = new Date();
-    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, ''); 
-    
+    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
+
     // 1. Try to increment if date matches
     let counter = await Counter.findOneAndUpdate(
         { id: 'sale_bill', lastDate: dateStr },
@@ -32,6 +36,12 @@ const generateBillNumber = async () => {
 // Create a new sale
 exports.createSale = async (req, res) => {
     try {
+        // Check required fields
+        const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+        if (missingFieldsError) {
+            return res.status(400).json(missingFieldsError);
+        }
+
         const {
             items,
             globalDiscountPercent = 0,

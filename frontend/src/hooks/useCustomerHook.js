@@ -7,6 +7,7 @@ import {
   useUpdateCustomer,
   useDeleteCustomer,
 } from '@/features/customer.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useCustomerHook = (initialCustomerData = null) => {
   const { user } = useAuth();
@@ -82,7 +83,6 @@ export const useCustomerHook = (initialCustomerData = null) => {
   }, []);
 
   const handleSave = useCallback(async (onSuccessCallback) => {
-    // Basic permission check - if we have a user, they can create/update customers
     if (!user) {
       toast.error('Authentication Error', {
         description: `You must be logged in to ${isEditMode ? 'update' : 'create'} customers.`,
@@ -101,7 +101,7 @@ export const useCustomerHook = (initialCustomerData = null) => {
         response = await createCustomerMutation.mutateAsync(formData);
         toast.success('Customer created successfully.', { id: toastId });
       }
-      
+
       const savedCustomer = response.data.data || response.data;
       if (onSuccessCallback) onSuccessCallback(savedCustomer);
       return savedCustomer;
@@ -117,11 +117,32 @@ export const useCustomerHook = (initialCustomerData = null) => {
           existingCustomer: existingData 
         };
       }
+
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      toast.dismiss(toastId);
       
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+      
       throw err;
     }
   }, [isEditMode, formData, initialCustomerData, createCustomerMutation, updateCustomerMutation, user]);

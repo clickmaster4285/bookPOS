@@ -1,8 +1,18 @@
 const DiscountPromotion = require('../models/discount.model');
 const mongoose = require('mongoose');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for discount creation/update
+const REQUIRED_FIELDS = ['name', 'type'];
 
 const createDiscount = async (req, res, next) => {
   try {
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
+    }
+
     const discountData = { ...req.body };
 
     // Avoid duplicate key error for empty couponCode
@@ -13,7 +23,7 @@ const createDiscount = async (req, res, next) => {
     // Role-based security enforcement
     if (req.user.role !== 'admin') {
       discountData.isGlobal = false;
-    } 
+    }
 
     const discount = await DiscountPromotion.create(discountData);
     res.status(201).json({
@@ -37,7 +47,7 @@ const getAllDiscounts = async (req, res, next) => {
 
     if (status) query.status = status;
     if (type) query.type = type;
-    
+
     // Data Isolation: Non-admins only see global or their own discounts
     if (req.user.role) {
       query.$or = [
@@ -105,6 +115,12 @@ const getDiscountById = async (req, res, next) => {
 
 const updateDiscount = async (req, res, next) => {
   try {
+    // Check required fields
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
+    }
+
     const discountData = { ...req.body };
 
     // Avoid duplicate key error for empty couponCode

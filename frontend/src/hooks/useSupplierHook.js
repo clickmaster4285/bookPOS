@@ -6,6 +6,7 @@ import {
   useUpdateSupplier,
   useDeleteSupplier,
 } from '@/features/supplier.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useSupplierHook = (initialSupplierData = null) => {
   const isEditMode = !!initialSupplierData?._id;
@@ -111,7 +112,7 @@ export const useSupplierHook = (initialSupplierData = null) => {
     try {
       // Clean up empty objects before submission
       const dataToSubmit = { ...formData };
-      
+
       const isAddressEmpty = Object.values(dataToSubmit.address).every(v => !v);
       if (isAddressEmpty) delete dataToSubmit.address;
 
@@ -119,9 +120,9 @@ export const useSupplierHook = (initialSupplierData = null) => {
       if (isBankEmpty) delete dataToSubmit.bank_details;
 
       if (isEditMode) {
-        await updateSupplierMutation.mutateAsync({ 
-          id: initialSupplierData._id, 
-          supplierData: dataToSubmit 
+        await updateSupplierMutation.mutateAsync({
+          id: initialSupplierData._id,
+          supplierData: dataToSubmit
         });
         toast.success('Supplier updated successfully.', { id: toastId });
       } else {
@@ -130,10 +131,32 @@ export const useSupplierHook = (initialSupplierData = null) => {
       }
       if (onSuccessCallback) onSuccessCallback();
     } catch (err) {
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      toast.dismiss(toastId);
+      
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+      
       throw err;
     }
   }, [isEditMode, formData, initialSupplierData, createSupplierMutation, updateSupplierMutation]);

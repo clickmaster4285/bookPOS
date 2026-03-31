@@ -1,23 +1,39 @@
 const User = require('../models/User');
 const { comparePassword } = require('../utils/password');
 const { generateToken } = require('../utils/jwt');
+const { checkRequiredFields } = require('../utils/errorFormatter');
+
+// Required fields for login
+const REQUIRED_FIELDS = ['email', 'password'];
 
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Please provide email and password' });
+    // Check required fields
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
     }
+
+    const { email, password } = req.body;
 
     const user = await User.findOne({ email, isDeleted: false }).select('+password');
 
     if (!user || !(await comparePassword(password, user.password))) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      return res.status(401).json({ 
+        success: false,
+        message: 'Invalid credentials',
+        errorType: 'AUTH',
+        errors: [{ field: 'email', message: 'Invalid email or password', type: 'auth' }]
+      });
     }
 
     if (!user.isActive) {
-      return res.status(403).json({ message: 'Your account is deactivated. Please contact support.' });
+      return res.status(403).json({ 
+        success: false,
+        message: 'Your account is deactivated. Please contact support.',
+        errorType: 'AUTH',
+        errors: [{ field: 'email', message: 'Account is deactivated', type: 'auth' }]
+      });
     }
 
     // Update last login timestamp
@@ -30,6 +46,7 @@ const login = async (req, res, next) => {
     });
 
     res.json({
+      success: true,
       message: 'Login successful',
       token,
       user: {

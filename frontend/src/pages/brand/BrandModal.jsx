@@ -5,6 +5,7 @@ import FormField from "@/components/FormField";
 import { toast } from "sonner";
 import { useCreateBrand, useUpdateBrand } from "@/features/brand.api";
 import { Upload, X } from "lucide-react";
+import { parseError } from "@/utils/errorHandler";
 
 export default function BrandModal({ isOpen, onClose, brandData }) {
   const isEditMode = !!brandData?._id;
@@ -35,7 +36,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
           website: brandData.website || "",
           status: brandData.status === "ACTIVE",
         });
-        // Set existing logo preview
         if (brandData.logo) {
           setLogoPreview(brandData.logo);
         } else {
@@ -62,7 +62,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      // Validate file type
       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
       if (!allowedTypes.includes(file.type)) {
         toast.error("Invalid file type", {
@@ -70,7 +69,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
         });
         return;
       }
-      // Validate file size (max 2MB)
       if (file.size > 2 * 1024 * 1024) {
         toast.error("File too large", {
           description: "Image must be less than 2MB.",
@@ -88,7 +86,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
   };
 
   const handleSubmit = async () => {
-    // Create FormData for file upload
     const formDataToSend = new FormData();
     formDataToSend.append("name", formData.name);
     formDataToSend.append("description", formData.description || "");
@@ -99,7 +96,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
       formData.status === true || formData.status === "ACTIVE" ? "ACTIVE" : "INACTIVE"
     );
 
-    // Append logo if selected
     if (logoFile) {
       formDataToSend.append("logo", logoFile);
     }
@@ -116,10 +112,31 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
       }
       onClose();
     } catch (err) {
-      toast.error("Operation Failed", {
-        id: toastId,
-        description: err.response?.data?.message || err.message || "An unexpected error occurred.",
-      });
+      toast.dismiss(toastId);
+      
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     }
   };
 
@@ -140,7 +157,6 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {/* Logo Upload */}
           <div className="space-y-2">
             <label className="text-[13px] font-medium text-foreground">Brand Logo</label>
             <div className="flex items-center gap-4">

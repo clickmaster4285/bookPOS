@@ -6,6 +6,7 @@ import {
   useUpdateBrand,
   useDeleteBrand,
 } from '@/features/brand.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useBrandHook = (initialBrandData = null) => {
   const isEditMode = !!initialBrandData?._id;
@@ -76,10 +77,32 @@ export const useBrandHook = (initialBrandData = null) => {
       }
       onSuccessCallback();
     } catch (err) {
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      toast.dismiss(toastId);
+      
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+      
       throw err;
     }
   }, [isEditMode, formData, initialBrandData, createBrandMutation, updateBrandMutation, toAPIData]);

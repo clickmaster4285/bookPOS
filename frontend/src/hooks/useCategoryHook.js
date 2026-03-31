@@ -6,6 +6,7 @@ import {
   useUpdateCategory,
   useDeleteCategory,
 } from '@/features/category.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useCategoryHook = (initialCategoryData = null) => {
   const isEditMode = !!initialCategoryData?._id;
@@ -48,9 +49,9 @@ export const useCategoryHook = (initialCategoryData = null) => {
 
     try {
       if (isEditMode) {
-        await updateCategoryMutation.mutateAsync({ 
-          id: initialCategoryData._id, 
-          categoryData: formData 
+        await updateCategoryMutation.mutateAsync({
+          id: initialCategoryData._id,
+          categoryData: formData
         });
         toast.success('Category updated successfully.', { id: toastId });
       } else {
@@ -59,10 +60,31 @@ export const useCategoryHook = (initialCategoryData = null) => {
       }
       if (onSuccessCallback) onSuccessCallback();
     } catch (err) {
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      toast.dismiss(toastId);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+      
       throw err;
     }
   }, [isEditMode, formData, initialCategoryData, createCategoryMutation, updateCategoryMutation]);

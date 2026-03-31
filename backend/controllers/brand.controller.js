@@ -3,6 +3,10 @@ const Counter = require('../models/counter.model');
 const mongoose = require('mongoose');
 const { createBrandSchema, updateBrandSchema } = require('../validation/brand.validation');
 const { deleteFile } = require('../utils/file.utils');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for brand creation
+const REQUIRED_FIELDS = ['name'];
 
 // Helper to generate brand code: BRD-[BASE36_SERIAL]
 const generateBrandCode = async () => {
@@ -22,27 +26,27 @@ const generateBrandCode = async () => {
 // Create a new brand
 exports.createBrand = async (req, res, next) => {
   try {
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      if (req.file) deleteFile(`uploads/brands/${req.file.filename}`);
+      return res.status(400).json(missingFieldsError);
+    }
+
     const { error, value } = createBrandSchema.validate(req.body, { abortEarly: false });
     if (error) {
       if (req.file) deleteFile(`uploads/brands/${req.file.filename}`);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+      return res.status(400).json(formatJoiError(error));
     }
 
-    const existingBrand = await Brand.findOne({ 
-      name: value.name, 
-      isDeleted: false 
+    const existingBrand = await Brand.findOne({
+      name: value.name,
+      isDeleted: false
     });
-    
+
     if (existingBrand) {
       if (req.file) deleteFile(`uploads/brands/${req.file.filename}`);
-      return res.status(409).json({ 
-        success: false,
-        message: 'Brand with this name already exists.' 
-      });
+      return res.status(409).json(formatDuplicateError(['name']));
     }
 
     // Force generation if empty or missing

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useAuth } from './useAuth';
 import { usePermissions } from './usePermissions';
 import { useGetPermissions, useCreateUser, useUpdateUser, useGetUserById } from '@/features/users.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useUsersHook = (userId = null) => {
     const router = useRouter();
@@ -157,7 +158,7 @@ export const useUsersHook = (userId = null) => {
         const toastId = toast.loading(isEditMode ? 'Saving employee...' : 'Creating employee...');
 
         const dataToSubmit = { ...formData };
-        
+
         // Remove empty strings for security fields
         if (isEditMode) {
             if (!dataToSubmit.password) delete dataToSubmit.password;
@@ -174,10 +175,31 @@ export const useUsersHook = (userId = null) => {
             }
             router.push(`/${params.role}/employees`);
         } catch (err) {
-            toast.error('Operation Failed', {
-                id: toastId,
-                description: err.message || 'Error occurred.',
-            });
+            toast.dismiss(toastId);
+            
+            // Parse and display verbose error from backend
+            const parsedError = parseError(err);
+            
+            if (parsedError.fieldErrors.length > 0) {
+                const errorList = parsedError.fieldErrors
+                    .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+                    .join('\n');
+                
+                toast.error(parsedError.title, {
+                    description: parsedError.description,
+                    duration: 5000,
+                });
+                
+                toast.error('Field Errors', {
+                    description: errorList,
+                    duration: 7000,
+                });
+            } else {
+                toast.error(parsedError.title, {
+                    description: parsedError.description,
+                    duration: 4000,
+                });
+            }
         }
     }, [isEditMode, formData, userId, router, params.role, createUserMutation, updateUserMutation]);
 

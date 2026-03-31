@@ -2,6 +2,10 @@ const Category = require('../models/category.model');
 const Counter = require('../models/counter.model');
 const mongoose = require('mongoose');
 const { createCategorySchema, updateCategorySchema } = require('../validation/category.validation');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for category creation
+const REQUIRED_FIELDS = ['name'];
 
 // Helper to generate category code: CAT-[BASE36_SERIAL]
 const generateCategoryCode = async () => {
@@ -9,7 +13,7 @@ const generateCategoryCode = async () => {
         { id: 'category_code' },
         {
             $inc: { seq: 1 },
-            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }       
+            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
@@ -21,21 +25,24 @@ const generateCategoryCode = async () => {
 // Create a new category
 exports.createCategory = async (req, res, next) => {
   try {
-    const { error, value } = createCategorySchema.validate(req.body, { abortEarly: false });
-    if (error) {
-      return res.status(400).json({
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
     }
 
-    const existingCategory = await Category.findOne({ 
-      name: value.name, 
-      isDeleted: false 
+    const { error, value } = createCategorySchema.validate(req.body, { abortEarly: false });
+    if (error) {
+      return res.status(400).json(formatJoiError(error));
+    }
+
+    const existingCategory = await Category.findOne({
+      name: value.name,
+      isDeleted: false
     });
-    
+
     if (existingCategory) {
-      return res.status(409).json({ message: 'Category with this name already exists.' });
+      return res.status(409).json(formatDuplicateError(['name']));
     }
 
     // Force generation if empty or missing

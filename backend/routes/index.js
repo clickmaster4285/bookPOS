@@ -18,7 +18,7 @@ router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/products', productRoutes);
 router.use('/categories', categoryRoutes); 
-router.use('/brands', brandRoutes);       
+router.use('/brands', brandRoutes);
 router.use('/suppliers', supplierRoutes); 
 router.use('/sales', saleRoutes);
 router.use('/sale-returns', saleReturnRoutes);

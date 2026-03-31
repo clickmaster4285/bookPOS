@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart } from "lucide-react";
+import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart, Gift } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,15 @@ import CustomerSelect from "./CustomerSelect";
 const CartSidebar = ({
   cart,
   subtotal,
+  autoDiscountsTotal,
   itemDiscountsTotal,
   globalDiscountAmt,
+  couponDiscount,
+  appliedCoupon,
+  couponCode,
+  setCouponCode,
+  handleApplyCoupon,
+  removeCoupon,
   taxTotal,
   total,
   formatCurrency,
@@ -74,8 +81,16 @@ const CartSidebar = ({
                     <p className="text-[13px] font-bold text-slate-800 leading-tight group-hover:text-primary transition-colors line-clamp-2">{item.name}</p>
                     <div className="flex items-center gap-2 mt-1">
                        <span className="text-[12px] font-medium text-slate-500">{formatCurrency(item.price)}</span>
-                       {item.itemDiscount > 0 && <span className="text-[11px] text-slate-300 line-through">{formatCurrency(item.originalPrice)}</span>}
+                       {(item.itemDiscount > 0 || item.autoDiscount > 0) && <span className="text-[11px] text-slate-300 line-through">{formatCurrency(item.originalPrice)}</span>}
                     </div>
+                    {item.autoDiscount > 0 && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <Gift className="h-3 w-3 text-emerald-500" />
+                        <span className="text-[10px] font-semibold text-emerald-600">
+                          {item.autoDiscountName || 'Discount'} applied
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-col items-end justify-between shrink-0">
@@ -125,7 +140,51 @@ const CartSidebar = ({
         )}
       </CardContent>
 
-      <div className="border-t bg-white p-5 space-y-4 shadow-[0_-4px_15px_rgba(0,0,0,0.02)]">
+      <div className="border-t bg-white p-5 space-y-3 shadow-[0_-4px_15px_rgba(0,0,0,0.02)]">
+        {/* Coupon Code Input */}
+        {!appliedCoupon && (
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Gift className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Coupon code"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+                className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50/50 pl-10 pr-4 text-[13px] font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all focus:outline-none"
+              />
+            </div>
+            <Button
+              onClick={handleApplyCoupon}
+              disabled={!couponCode.trim()}
+              className="h-10 px-4 rounded-xl font-semibold bg-primary text-white hover:bg-primary/90 disabled:opacity-50"
+            >
+              Apply
+            </Button>
+          </div>
+        )}
+
+        {/* Applied Coupon Badge */}
+        {appliedCoupon && (
+          <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+            <div className="flex items-center gap-2">
+              <Gift className="h-4 w-4 text-emerald-600" />
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider">Coupon Applied</p>
+                <p className="text-[13px] font-bold text-emerald-700">{appliedCoupon.name} (-{formatCurrency(appliedCoupon.discount)})</p>
+              </div>
+            </div>
+            <button
+              onClick={removeCoupon}
+              className="text-emerald-400 hover:text-red-500 transition-colors p-1"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Cart Discount % */}
         <div className="relative group">
           <Percent className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <input
@@ -133,28 +192,54 @@ const CartSidebar = ({
             placeholder="Cart discount %"
             value={cartDiscountPercent}
             onChange={(e) => setCartDiscountPercent(e.target.value)}
-            className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50/50 pl-10 pr-4 text-[13px] font-semibold text-slate-800 focus:bg-white focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all focus:outline-none"
+            className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50/50 pl-10 pr-4 text-[13px] font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all focus:outline-none"
           />
         </div>
 
-        <div className="space-y-2.5">
+        {/* Summary Section */}
+        <div className="space-y-2 pt-2 border-t">
           <div className="flex justify-between items-center text-[13px]">
             <span className="text-slate-500 font-medium">Subtotal</span>
             <span className="font-bold text-slate-700">{formatCurrency(subtotal)}</span>
           </div>
+          
+          {/* Auto Discounts */}
+          {autoDiscountsTotal > 0 && (
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-emerald-600 font-medium flex items-center gap-1">
+                <Gift className="h-3 w-3" /> Auto Discounts
+              </span>
+              <span className="text-emerald-700 font-bold">-{formatCurrency(autoDiscountsTotal)}</span>
+            </div>
+          )}
+          
+          {/* Item & Global Discounts */}
           {(itemDiscountsTotal > 0 || globalDiscountAmt > 0) && (
             <div className="flex justify-between items-center text-[13px]">
               <span className="text-emerald-600 font-medium flex items-center gap-1">
-                <Tag className="h-3 w-3" /> Discounts
+                <Tag className="h-3 w-3" /> Manual Discounts
               </span>
               <span className="text-emerald-700 font-bold">-{formatCurrency(itemDiscountsTotal + globalDiscountAmt)}</span>
             </div>
           )}
+          
+          {/* Coupon Discount */}
+          {couponDiscount > 0 && (
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-emerald-600 font-medium flex items-center gap-1">
+                <Gift className="h-3 w-3" /> Coupon Discount
+              </span>
+              <span className="text-emerald-700 font-bold">-{formatCurrency(couponDiscount)}</span>
+            </div>
+          )}
+          
+          {/* Taxation */}
           <div className="flex justify-between items-center text-[13px]">
             <span className="text-slate-500 font-medium">Taxation</span>
             <span className="font-bold text-slate-700">{formatCurrency(taxTotal)}</span>
           </div>
           
+          {/* Total */}
           <div className="flex justify-between items-center bg-slate-900 rounded-xl p-4 shadow-lg shadow-slate-200 mt-1 overflow-hidden relative group">
             <div className="absolute inset-0 bg-linear-to-r from-primary/10 to-transparent opacity-50" />
             <div className="relative z-10">

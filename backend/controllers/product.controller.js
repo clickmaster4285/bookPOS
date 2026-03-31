@@ -6,9 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const { createProductSchema, updateProductSchema } = require('../validation/product.validation');
 const { transformEmptyStringsToNull, cleanupUploadedFiles, createInitialVariantHistory, checkVariantUniqueness } = require('../utils/product.utils');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
 const Fuse = require('fuse.js');
 
 const MAX_VARIANT_IMAGE_TOTAL_SIZE = 25 * 1024 * 1024; // 25MB file size limit per variant
+
+// Required fields for product creation/update
+const REQUIRED_FIELDS = ['productName', 'category', 'brand', 'variants'];
 
 const generateUniqueSku = (productName, attributes) => {
     const sanitize = (str) => str ? str.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 4) : '';
@@ -123,12 +127,15 @@ const createProduct = async (req, res, next) => {
         }
         parsedProductData = transformEmptyStringsToNull(parsedProductData);
 
+        // Check required fields first
+        const missingFieldsError = checkRequiredFields(parsedProductData, REQUIRED_FIELDS);
+        if (missingFieldsError) {
+            return res.status(400).json(missingFieldsError);
+        }
+
         const { error, value } = createProductSchema.validate(parsedProductData, { abortEarly: false });
         if (error) {
-            return res.status(400).json({
-                message: 'Validation failed',
-                details: error.details.map(detail => detail.message)
-            });
+            return res.status(400).json(formatJoiError(error));
         }
 
         let {

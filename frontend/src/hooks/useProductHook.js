@@ -1,6 +1,7 @@
 // frontend/src/hooks/useProductHook.js
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
+import { parseError } from '@/utils/errorHandler';
 import {
   useCreateProduct,
   useUpdateProduct,
@@ -189,10 +190,32 @@ export const useProductHook = (productId = null) => {
       }
       if (onSuccessCallback) onSuccessCallback();
     } catch (err) {
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      toast.dismiss(toastId);
+
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+
       throw err;
     }
   }, [isEditMode, formData, productId, createProductMutation, updateProductMutation]);
