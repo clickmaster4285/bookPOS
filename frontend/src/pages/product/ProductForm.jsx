@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, LayoutGrid, Package, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProductHook } from "@/hooks/useProductHook";
 import { useGetAllCategories } from "@/features/category.api";
 import { useGetAllBrands } from "@/features/brand.api";
@@ -14,7 +13,6 @@ import SupplierModal from "../supplier/SupplierModal";
 // Sub-components
 import GeneralInfoTab from "./create/GeneralInfoTab";
 import VariantsTab from "./create/VariantsTab";
-import ProductSettingsTab from "./create/ProductSettingsTab";
 
 const ProductForm = () => {
   const { id } = useParams();
@@ -43,18 +41,18 @@ const ProductForm = () => {
   const { data: brandsData } = useGetAllBrands();
   const { data: suppliersData } = useGetAllSuppliers();
 
-  const categoryOptions = useMemo(() => 
-    categoriesData?.data?.map(c => ({ value: c._id, label: c.name })) || [], 
+  const categoryOptions = useMemo(() =>
+    categoriesData?.data?.map(c => ({ value: c._id, label: c.name })) || [],
     [categoriesData]
   );
 
-  const brandOptions = useMemo(() => 
-    brandsData?.data?.map(b => ({ value: b._id, label: b.name })) || [], 
+  const brandOptions = useMemo(() =>
+    brandsData?.data?.map(b => ({ value: b._id, label: b.name })) || [],
     [brandsData]
   );
 
-  const supplierOptions = useMemo(() => 
-    suppliersData?.data?.map(s => ({ value: s._id, label: s.name })) || [], 
+  const supplierOptions = useMemo(() =>
+    suppliersData?.data?.map(s => ({ value: s._id, label: s.name })) || [],
     [suppliersData]
   );
 
@@ -107,62 +105,44 @@ const ProductForm = () => {
         </div>
       </div>
 
-      <Tabs defaultValue="general" className="space-y-6">
-        <div className="flex overflow-x-auto pb-1">
-          <TabsList className="bg-white/50 backdrop-blur-sm border shadow-sm h-12 p-1">
-            <TabsTrigger value="general" className="gap-2 px-4"><LayoutGrid className="h-4 w-4" /> General</TabsTrigger>
-            <TabsTrigger value="variants" className="gap-2 px-4"><Package className="h-4 w-4" /> Variants & Stock</TabsTrigger>
-            <TabsTrigger value="settings" className="gap-2 px-4"><Settings2 className="h-4 w-4" /> Settings</TabsTrigger>
-          </TabsList>
-        </div>
+      {/* General Info - Imported from GeneralInfoTab */}
+      <GeneralInfoTab
+        formData={formData}
+        updateFormField={updateFormField}
+        categoryOptions={categoryOptions}
+        brandOptions={brandOptions}
+        setIsCategoryModalOpen={setIsCategoryModalOpen}
+        setIsBrandModalOpen={setIsBrandModalOpen}
+      />
 
-        {/* General Info Tab */}
-        <TabsContent value="general">
-          <GeneralInfoTab 
-            formData={formData}
-            updateFormField={updateFormField}
-            categoryOptions={categoryOptions}
-            brandOptions={brandOptions}
-            setIsCategoryModalOpen={setIsCategoryModalOpen}
-            setIsBrandModalOpen={setIsBrandModalOpen}
-          />
-        </TabsContent>
-
-        {/* Variants Tab */}
-        <TabsContent value="variants" className="space-y-6">
-          <VariantsTab 
-            formData={formData}
-            addVariant={addVariant}
-            removeVariant={removeVariant}
-            updateVariantField={updateVariantField}
-            addVariantAttribute={addVariantAttribute}
-            removeVariantAttribute={removeVariantAttribute}
-            updateVariantAttribute={updateVariantAttribute}
-            handleImageChange={handleImageChange}
-            removeImage={removeImage}
-            setIsSupplierModalOpen={setIsSupplierModalOpen}
-            supplierOptions={supplierOptions}
-            isEditMode={isEditMode}
-          />
-        </TabsContent>
-
-        <TabsContent value="settings">
-          <ProductSettingsTab />
-        </TabsContent>
-      </Tabs>
+      {/* Variants - Imported from VariantsTab */}
+      <VariantsTab
+        formData={formData}
+        addVariant={addVariant}
+        removeVariant={removeVariant}
+        updateVariantField={updateVariantField}
+        addVariantAttribute={addVariantAttribute}
+        removeVariantAttribute={removeVariantAttribute}
+        updateVariantAttribute={updateVariantAttribute}
+        handleImageChange={handleImageChange}
+        removeImage={removeImage}
+        setIsSupplierModalOpen={setIsSupplierModalOpen}
+        supplierOptions={supplierOptions}
+        isEditMode={isEditMode}
+      />
 
       {/* Helper Modals */}
-      <CategoryModal 
-        isOpen={isCategoryModalOpen} 
-        onClose={() => setIsCategoryModalOpen(false)} 
+      <CategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
       />
-      <BrandModal 
-        isOpen={isBrandModalOpen} 
-        onClose={() => setIsBrandModalOpen(false)} 
+      <BrandModal
+        isOpen={isBrandModalOpen}
+        onClose={() => setIsBrandModalOpen(false)}
       />
-      <SupplierModal 
-        open={isSupplierModalOpen} 
-        onOpenChange={setIsSupplierModalOpen} 
+      <SupplierModal
+        open={isSupplierModalOpen}
+        onOpenChange={setIsSupplierModalOpen}
       />
     </div>
   );

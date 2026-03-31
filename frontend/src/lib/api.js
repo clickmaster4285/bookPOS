@@ -40,12 +40,8 @@ api.interceptors.response.use(
       }
     }
 
-    // Return a consistent error format
-    return Promise.reject({
-      message: error.response?.data?.message || 'An error occurred',
-      status: error.response?.status,
-      data: error.response?.data,
-    });
+    // Return the original error with response intact for proper handling
+    return Promise.reject(error);
   }
 );
 

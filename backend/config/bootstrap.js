@@ -27,10 +27,33 @@ const initializeAdminAccount = async () => {
     if (existingAdmin) {
       console.log('✅ Admin user already exists.');
 
-      let updated = false;
+      // Update admin permissions if missing or incomplete
+      let needsUpdate = false;
+      
+      if (!existingAdmin.permissions || !existingAdmin.permissions.canEditPrice) {
+        existingAdmin.permissions = {
+          canAddItem: true,
+          canRemoveItem: true,
+          canApplyCoupon: true,
+          canEditPrice: true,
+          canAdjustStock: true,
+          canViewReports: true,
+        };
+        needsUpdate = true;
+      }
+      
+      if (!existingAdmin.transactionLimits || existingAdmin.transactionLimits.maxDiscountPercent !== 100) {
+        existingAdmin.transactionLimits = {
+          maxDiscountPercent: 100,
+          maxVoidAmount: 999999,
+          requireManagerForPriceOverride: false
+        };
+        needsUpdate = true;
+      }
 
-      if (updated) {
+      if (needsUpdate) {
         await existingAdmin.save();
+        console.log('✅ Admin permissions updated to full access.');
       } else {
         console.log('Admin user is already up to date.');
       }
@@ -55,11 +78,25 @@ const initializeAdminAccount = async () => {
       password: hashedPassword,
       role: ADMIN_ROLE,
       isActive: true,
+      hasSystemAccess: true,
+      permissions: {
+        canAddItem: true,
+        canRemoveItem: true,
+        canApplyCoupon: true,
+        canEditPrice: true,
+        canAdjustStock: true,
+        canViewReports: true,
+      },
+      transactionLimits: {
+        maxDiscountPercent: 100,
+        maxVoidAmount: 999999,
+        requireManagerForPriceOverride: false
+      }
     });
 
     await adminUser.save();
 
-    console.log('✅ Default admin user created successfully.');
+    console.log('✅ Default admin user created successfully with FULL ACCESS.');
 
   } catch (error) {
     console.error('❌ Error during admin user initialization:', error.message);

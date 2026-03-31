@@ -54,10 +54,10 @@ const POS = () => {
     search: debouncedSearch,
     limit: 100
   });
-  const products = productsData?.data || [];
+  const products = useMemo(() => productsData?.data || [], [productsData?.data]);
 
   const { data: categoriesData } = useGetAllCategories();
-  const categoriesList = categoriesData?.data || [];
+  const categoriesList = useMemo(() => categoriesData?.data || [], [categoriesData?.data]);
   const categories = useMemo(() => ["All", ...categoriesList.map(c => c.name)], [categoriesList]);
 
   const createSaleMutation = useCreateSale();

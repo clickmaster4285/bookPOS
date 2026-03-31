@@ -2,6 +2,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
+import { parseError } from '@/utils/errorHandler';
 
 // Query Keys
 const PRODUCT_QUERY_KEYS = {
@@ -68,7 +69,7 @@ const processProductData = (productData) => {
   delete processedProductData.__v;
 
   processedProductData.variants = productData.variants?.map((variant, variantIndex) => {
-     
+
     const { priceHistory, stockHistory, createdAt, updatedAt, __v, ...rest } = variant;
     const newVariant = { ...rest };
 
@@ -125,7 +126,28 @@ export const useCreateProduct = () => {
       toast.success('Product created successfully!');
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to create product.');
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 };
@@ -151,7 +173,28 @@ export const useUpdateProduct = () => {
       toast.success('Product updated successfully!');
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to update product.');
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 };
@@ -171,7 +214,28 @@ export const useDeleteProduct = () => {
       toast.success('Product deleted successfully!');
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to delete product.');
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 };

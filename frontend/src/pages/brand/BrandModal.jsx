@@ -150,7 +150,7 @@ export default function BrandModal({ isOpen, onClose, brandData }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent className="sm:max-w-120">
         <DialogHeader>
           <DialogTitle className="text-[18px]">
             {isEditMode ? "Edit Brand" : "Add Brand"}

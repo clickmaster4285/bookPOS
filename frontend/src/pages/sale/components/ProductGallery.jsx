@@ -97,18 +97,18 @@ const ProductGallery = ({
                 onClick={() => onAddToCart(p)}
                 disabled={stock === 0}
                 className={`
-                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card min-h-70
+                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card
                   ${stock === 0 ? "opacity-60 grayscale-[0.5] cursor-not-allowed" : "hover:shadow-2xl hover:shadow-slate-200/50 hover:-translate-y-1.5 hover:border-primary/20 active:scale-[0.98] cursor-pointer"}
                 `}
                >
-                <div className="h-40 overflow-hidden relative group/img shrink-0">
-                  <ProductImage 
-                    src={getImageUrl(p.variants?.[0]?.images?.[0] || p.image)} 
-                    alt={p.productName} 
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" 
+                <div className="h-32 overflow-hidden relative group/img shrink-0">
+                  <ProductImage
+                    src={getImageUrl(p.variants?.[0]?.images?.[0] || p.image)}
+                    alt={p.productName}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110"
                   />
                   <div className="absolute inset-0 bg-linear-to-t from-slate-900/60 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-300" />
-                  
+
                   <div className="absolute top-3 left-3 flex flex-col gap-2">
                     <Badge className="bg-white/90 backdrop-blur-md text-slate-900 border-none shadow-sm font-semibold text-[10px] px-2 py-0.5 rounded-lg">
                       {p.brand?.name || 'Generic'}
@@ -120,32 +120,32 @@ const ProductGallery = ({
                       <Layers className="h-4 w-4" />
                     </div>
                   )}
-                  
+
                   <div className="absolute bottom-3 right-3">
                     <StockIndicator stock={stock} />
                   </div>
                 </div>
 
                 {/* Content Section */}
-                <div className="p-4 flex flex-col flex-1">
+                <div className="p-3 flex flex-col flex-1">
                   <div className="mb-1">
-                    <p className="text-sm font-semibold text-slate-800 line-clamp-1 leading-tight group-hover:text-primary transition-colors">
+                    <p className="text-[13px] font-semibold text-slate-800 line-clamp-2 leading-tight group-hover:text-primary transition-colors">
                       {p.productName}
                     </p>
                     <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
                       {p.category?.name || "Inventory"}
                     </p>
                   </div>
-                  
+
                   <div className="mt-auto flex items-end justify-between">
                     <div className="flex flex-col">
-                      <p className="text-[11px] text-slate-400 font-medium leading-none mb-1">Price</p>
-                      <p className="text-base font-bold text-slate-900 leading-none tracking-tight">
+                      <p className="text-[10px] text-slate-400 font-medium leading-none mb-1">Price</p>
+                      <p className="text-[15px] font-bold text-slate-900 leading-none tracking-tight">
                         {formatCurrency(price)}
                       </p>
                     </div>
-                    <div className="h-9 w-9 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100 group-hover:bg-primary group-hover:text-white group-hover:border-primary group-hover:rotate-90 transition-all duration-500 shadow-sm">
-                      <Plus className="h-5 w-5" />
+                    <div className="h-8 w-8 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100 group-hover:bg-primary group-hover:text-white group-hover:border-primary group-hover:rotate-90 transition-all duration-500 shadow-sm">
+                      <Plus className="h-4 w-4" />
                     </div>
                   </div>
                 </div>

@@ -221,7 +221,7 @@ export function calculateBOGODiscount(cartItems, discount) {
  */
 export function usePOSDiscounts() {
   const { data: discountsData, isLoading } = useGetAllDiscounts({ status: "active" });
-  const discounts = discountsData?.data || [];
+  const discounts = useMemo(() => discountsData?.data || [], [discountsData?.data]);
 
   const activeDiscounts = useMemo(() => {
     return discounts.filter(isDiscountActive);

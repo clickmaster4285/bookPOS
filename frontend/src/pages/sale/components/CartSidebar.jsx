@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart, Gift } from "lucide-react";
+import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart, Gift, PercentIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -124,7 +124,7 @@ const CartSidebar = ({
 
                   {/* Discount Field */}
                   <div className="relative w-28">
-                    <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                    <PercentIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
                     <input
                       type="number"
                       placeholder="Discount"

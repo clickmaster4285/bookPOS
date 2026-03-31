@@ -52,22 +52,61 @@ exports.processReturn = async (req, res) => {
         const originalSale = await Sale.findById(saleId);
         if (!originalSale) throw new Error('Original sale not found');
 
+        // 2. Check for already returned items
+        const existingReturns = await SaleReturn.find({ 
+            originalSale: saleId, 
+            status: 'COMPLETED' 
+        }).populate('originalSale');
+        
+        // Build a map of already returned quantities
+        const returnedQtyMap = {};
+        existingReturns.forEach(ret => {
+            ret.returnedItems.forEach(item => {
+                const key = `${item.product.toString()}-${item.variantId.toString()}`;
+                returnedQtyMap[key] = (returnedQtyMap[key] || 0) + item.quantity;
+            });
+        });
+
+        // Validate that we're not returning more than available
+        for (const item of returnedItems) {
+            const productId = item.product?._id || item.product;
+            const variantId = item.variantId?._id || item.variantId;
+            const key = `${productId.toString()}-${variantId.toString()}`;
+            
+            // Find original item quantity
+            const originalItem = originalSale.items.find(
+                i => i.product.toString() === productId.toString() && i.variantId.toString() === variantId.toString()
+            );
+
+            if (!originalItem) {
+                throw new Error(`Item ${item.productName || productId} was not part of the original sale`);
+            }
+
+            // Check if already returned
+            const alreadyReturned = returnedQtyMap[key] || 0;
+            const availableForReturn = originalItem.quantity - alreadyReturned;
+
+            if (availableForReturn <= 0) {
+                throw new Error(`Item ${originalItem.productName} has already been fully returned`);
+            }
+
+            if (item.quantity > availableForReturn) {
+                throw new Error(`Cannot return ${item.quantity} of ${originalItem.productName}. Only ${availableForReturn} available for return (already returned ${alreadyReturned} of ${originalItem.quantity})`);
+            }
+        }
+
         const returnNumber = await generateReturnNumber();
         let totalRefundValue = 0;
 
-        // 2. Process Returned Items (Credit Calculation)
+        // 3. Process Returned Items (Credit Calculation)
         const cleanedReturnedItems = [];
         for (const item of returnedItems) {
             const productId = item.product?._id || item.product;
             const variantId = item.variantId?._id || item.variantId;
 
-            if (!productId || !variantId) throw new Error('Invalid product or variant ID in return list');
-
             const originalItem = originalSale.items.find(
                 i => i.product.toString() === productId.toString() && i.variantId.toString() === variantId.toString()
             );
-
-            if (!originalItem) throw new Error(`Item ${item.productName || productId} was not part of the original sale`);
 
             // Calculate refund value (what customer paid for this item + tax)
             const itemRefundValue = (originalItem.unitPrice * item.quantity) +
@@ -78,9 +117,11 @@ exports.processReturn = async (req, res) => {
                 product: productId,
                 variantId,
                 productName: originalItem.productName,
+                sku: originalItem.sku,
                 quantity: item.quantity,
+                unitPrice: originalItem.unitPrice,
                 reason: item.reason || 'Customer return',
-                refundValue: itemRefundValue
+                condition: item.condition || 'GOOD'
             });
 
             // Update stock based on return type
@@ -109,7 +150,7 @@ exports.processReturn = async (req, res) => {
             await product.save();
         }
 
-        // 3. Process Exchange Items (Debit Calculation) - if any
+        // 4. Process Exchange Items (Debit Calculation) - if any
         let totalExchangeValue = 0;
         const cleanedExchangedItems = [];
 
@@ -125,18 +166,26 @@ exports.processReturn = async (req, res) => {
 
                 if (!variant) throw new Error(`Variant ${variantId} not found`);
 
-                // Calculate exchange value (current price of new item)
+                // Get current price
                 const currentPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
                 const itemExchangeValue = (currentPrice * item.quantity) +
                     ((currentPrice * item.quantity) * (product.taxRate || 0) / 100);
                 totalExchangeValue += itemExchangeValue;
 
+                // Add ALL required fields for exchangedItemSchema
                 cleanedExchangedItems.push({
                     product: productId,
                     variantId,
                     productName: product.productName,
+                    sku: variant.sku,
                     quantity: item.quantity,
-                    exchangeValue: itemExchangeValue
+                    originalUnitPrice: currentPrice,
+                    discountPercent: 0,
+                    discountAmount: 0,
+                    unitPrice: currentPrice,
+                    taxRate: product.taxRate || 0,
+                    taxAmount: ((currentPrice * item.quantity) * (product.taxRate || 0) / 100),
+                    subtotal: itemExchangeValue
                 });
 
                 // Deduct stock for exchange items
@@ -153,10 +202,10 @@ exports.processReturn = async (req, res) => {
             }
         }
 
-        // 4. Calculate Final Adjustment
+        // 5. Calculate Final Adjustment
         const balanceAmount = totalRefundValue - totalExchangeValue;
 
-        // 5. Create Return Record
+        // 6. Create Return Record
         const returnRecord = new SaleReturn({
             returnNumber,
             originalSale: saleId,
@@ -166,12 +215,12 @@ exports.processReturn = async (req, res) => {
             totalRefundValue,
             totalExchangeValue,
             balanceAmount,
-            processedBy: userId
+            performedBy: userId
         });
 
         await returnRecord.save();
 
-        // 6. Update Original Sale Status
+        // 7. Update Original Sale Status
         if (type === 'REFUND') {
             originalSale.status = 'REFUNDED';
         } else if (type === 'EXCHANGE') {
@@ -182,7 +231,7 @@ exports.processReturn = async (req, res) => {
         // Populate and return
         const populatedReturn = await SaleReturn.findById(returnRecord._id)
             .populate('originalSale', 'billNumber customerName')
-            .populate('processedBy', 'firstName lastName');
+            .populate('performedBy', 'firstName lastName');
 
         res.status(201).json({
             success: true,

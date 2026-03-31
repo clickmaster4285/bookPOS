@@ -18,10 +18,33 @@ const ProductDetails = () => {
 
   const { data: product, isLoading, isError, error } = useGetProductById(id);
 
+  // Compute derived data BEFORE any early returns
+  const totalStock = useMemo(() => 
+    product?.variants?.reduce((sum, v) => sum + (v.stock || 0), 0) || 0
+  , [product?.variants]);
+
+  const allPriceHistory = useMemo(() => {
+    if (!product?.variants) return [];
+    const history = [];
+    product.variants.forEach(variant => {
+      variant.priceHistory?.forEach((priceEntry, index) => {
+        history.push({
+          ...priceEntry,
+          sku: variant.sku,
+          variantId: variant._id,
+          isCurrent: index === variant.priceHistory.length - 1
+        });
+      });
+    });
+    return history.sort((a, b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
+  }, [product?.variants]);
+
+  // Loading state
   if (isLoading) {
     return <div className="p-8 text-center text-muted-foreground">Loading product details...</div>;
   }
 
+  // Error state
   if (isError || !product) {
     return (
       <div className="p-8 flex flex-col items-center justify-center text-center space-y-4">
@@ -34,25 +57,6 @@ const ProductDetails = () => {
       </div>
     );
   }
-
-  // Helper to get total stock across all variants 
-  const totalStock = product.variants?.reduce((sum, v) => sum + (v.stock || 0), 0) || 0;
-
-  // Flatten and sort all price history entries
-  const allPriceHistory = useMemo(() => {
-    const history = [];
-    product.variants?.forEach(variant => {
-      variant.priceHistory?.forEach((priceEntry, index) => {
-        history.push({
-          ...priceEntry,
-          sku: variant.sku,
-          variantId: variant._id,
-          isCurrent: index === variant.priceHistory.length - 1
-        });
-      });
-    });
-    return history.sort((a, b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-  }, [product.variants]);
 
   return (
     <div className="space-y-6 pb-12">
