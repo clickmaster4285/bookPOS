@@ -14,7 +14,7 @@ const generateCustomerCode = async () => {
                 }
             }
         ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, new: true, setDefaultsOnInsert: true, updatePipeline: true }
     );
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
@@ -32,7 +32,7 @@ const generateLoyaltyCardNumber = async () => {
                 }
             }
         ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, new: true, setDefaultsOnInsert: true, updatePipeline: true }
     );
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(6, '0');

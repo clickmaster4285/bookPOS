@@ -7,14 +7,6 @@ import {
 import CustomerForm from "@/pages/customer/CustomerForm";
 import { UserPlus } from "lucide-react";
 
-/**
- * A modal wrapper for the CustomerForm to be used in POS or other screens.
- * @param {Object} props
- * @param {boolean} props.isOpen
- * @param {function} props.onClose
- * @param {function} props.onSuccess - Callback when customer is created/updated
- * @param {Object} props.initialData - Optional data for edit mode
- */
 const CustomerModal = ({ isOpen, onClose, onSuccess, initialData }) => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
