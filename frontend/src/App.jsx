@@ -4,7 +4,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect, useState } from "react";
-import { initializeSeedData } from "./lib/seedData";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen } from "lucide-react";
 import AppRoutes from "./routes";
@@ -46,11 +45,10 @@ const App = () => {
    const [isInitializing, setIsInitializing] = useState(true);
 
    useEffect(() => {
-      initializeSeedData();
       // Simulate initial app initialization/loading
       const timer = setTimeout(() => {
          setIsInitializing(false);
-      }, 2000);
+      }, 1500);
       return () => clearTimeout(timer);
    }, []);
 

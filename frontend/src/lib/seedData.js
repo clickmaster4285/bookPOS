@@ -22,48 +22,8 @@ export const defaultProducts = [
    { id: 12, name: "Book Stand Holder", category: "Accessories", stock: 41, minLevel: 10, maxLevel: 80, reorderPoint: 20, buyPrice: 9.00, sellPrice: 15.99, supplier: "Generic Supply", status: "Active", image: null, tax: 8, taxIncluded: false, priceHistory: [] },
 ];
 
-const defaultCustomers = [
-   { id: 1, name: "Sarah Johnson", phone: "(555) 123-4567", email: "sarah@email.com", purchases: 23, points: 460 },
-   { id: 2, name: "Michael Chen", phone: "(555) 234-5678", email: "mchen@email.com", purchases: 15, points: 300 },
-   { id: 3, name: "Emily Davis", phone: "(555) 345-6789", email: "emily.d@email.com", purchases: 42, points: 840 },
-   { id: 4, name: "James Wilson", phone: "(555) 456-7890", email: "jwilson@email.com", purchases: 8, points: 160 },
-   { id: 5, name: "Olivia Martinez", phone: "(555) 567-8901", email: "olivia.m@email.com", purchases: 31, points: 620 },
-];
-
-const defaultSales = [
-   { id: "S-001", date: "2026-03-14 10:23", customer: "Sarah Johnson", items: [{ productId: 1, name: "The Great Gatsby", quantity: 2, price: 14.99, originalPrice: 14.99, itemDiscount: 0, subtotal: 29.98 }, { productId: 5, name: "Pilot G2 Pen (Black)", quantity: 1, price: 3.49, originalPrice: 3.49, itemDiscount: 0, subtotal: 3.49 }], itemCount: 3, subtotal: 44.38, tax: 3.55, discount: 0, total: 47.93, payment: "Card", status: "Completed" },
-   { id: "S-002", date: "2026-03-14 11:05", customer: "Walk-in", items: [{ productId: 1, name: "The Great Gatsby", quantity: 1, price: 14.99, originalPrice: 14.99, itemDiscount: 0, subtotal: 14.99 }], itemCount: 1, subtotal: 13.88, tax: 1.11, discount: 0, total: 14.99, payment: "Cash", status: "Completed" },
-];
-
-const defaultSuppliers = [
-   { id: 1, name: "Penguin Books", contact: "Mark Pearson", phone: "(555) 010-2233", email: "orders@penguin.com", address: "345 Hudson St, New York, NY", productsSupplied: 45, status: "Active" },
-   { id: 2, name: "Moleskine SPA", contact: "Elena Rossi", phone: "(555) 010-4455", email: "sales@moleskine.it", address: "Viale Piceno 17, Milano, Italy", productsSupplied: 12, status: "Active" },
-   { id: 3, name: "Pilot Corp", contact: "Kenji Sato", phone: "(555) 010-6677", email: "support@pilotpen.com", address: "7-2, Kyobashi 2-chome, Tokyo", productsSupplied: 8, status: "Active" },
-];
-
-const defaultEmployees = [
-   { id: 1, name: "John Doe", email: "john@bookstore.com", phone: "(555) 987-6543", role: "admin", startDate: "2025-01-10", status: "Active", permissions: defaultPermissions.admin },
-   { id: 2, name: "Jane Smith", email: "jane@bookstore.com", phone: "(555) 876-5432", role: "manager", startDate: "2025-02-15", status: "Active", permissions: defaultPermissions.manager },
-   { id: 3, name: "Bob Wilson", email: "bob@bookstore.com", phone: "(555) 765-4321", role: "cashier", startDate: "2026-03-01", status: "Active", permissions: defaultPermissions.cashier },
-];
-
-const defaultDiscounts = [
-   { id: 1, name: "New Year Sale", type: "percentage", value: 15, applicableCategories: ["Books"], startDate: "2026-01-01", endDate: "2026-12-31", isActive: true, status: "Active" },
-   { id: 2, name: "Bulk Stationery", type: "fixed", value: 5, minPrice: 50, startDate: "2026-03-01", endDate: "2026-06-30", isActive: true, status: "Active" },
-   { id: 3, name: "WELCOME10", type: "percentage", value: 10, couponCode: "WELCOME10", startDate: "2026-01-01", endDate: "2027-01-01", isActive: true, status: "Active" },
-];
-
 const defaultBundles = [
    { id: 1, name: "Writer's Starter Kit", products: ["Moleskine Classic A5", "Pilot G2 Pen (Black)"], price: 21.99, description: "Everything you need to start writing.", status: "Active" },
-];
-
-const defaultPurchaseOrders = [
-   { id: 1, poNumber: "PO-2026-001", supplier: "Penguin Books", orderDate: "2026-03-10", status: "Received", items: [{ product: "The Great Gatsby", productId: 1, quantity: 50, unitPrice: 8.00 }], totalCost: 400.00 },
-];
-
-const defaultStockHistory = [
-   { id: 1, productId: 1, productName: "The Great Gatsby", type: "RESTOCK", quantity: 50, previousStock: 0, newStock: 50, reason: "Initial delivery", createdBy: "John Doe", createdAt: "2026-03-10T10:00:00Z" },
-   { id: 2, productId: 3, productName: "Moleskine Classic A5", type: "ADJUST", quantity: 5, previousStock: 0, newStock: 5, reason: "Inventory count", createdBy: "Jane Smith", createdAt: "2026-03-11T14:30:00Z" },
 ];
 
 export function initializeSeedData() {

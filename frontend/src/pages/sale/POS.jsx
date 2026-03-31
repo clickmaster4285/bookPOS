@@ -6,8 +6,9 @@ import { useGetAllCategories } from "@/features/category.api";
 import { useSettings } from "@/hooks/useSettings";
 import useAuth from "@/hooks/useAuth";
 import { useDebounce } from "@/hooks/useDebounce";
+import { usePOSDiscounts } from "@/hooks/usePOSDiscounts";
 import { toast } from "sonner";
-import { Banknote, CreditCard, Wallet, Calculator, Printer, Pause } from "lucide-react";
+import { Banknote, CreditCard, Wallet, Calculator, Printer, Pause, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import FormField from "@/components/FormField";
@@ -20,6 +21,7 @@ import CustomerModal from "./components/CustomerModal";
 const POS = () => {
   const { formatCurrency, companyInfo, logoUrl, receipt, settings } = useSettings();
   const { user } = useAuth();
+  const { applyDiscountsToCart, applyCoupon, activeDiscounts, automaticDiscounts } = usePOSDiscounts();
 
   // State
   const [cart, setCart] = useState([]);
@@ -33,6 +35,10 @@ const POS = () => {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [lastSale, setLastSale] = useState(null);
   const [cartDiscountPercent, setCartDiscountPercent] = useState("");
+
+  // Coupon State
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
 
   // Customer State
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -76,6 +82,105 @@ const POS = () => {
     return categoryMatch && searchMatch;
   }), [products, activeCategory, search]);
 
+  /**
+   * Find applicable automatic discount for a product
+   */
+  const findApplicableDiscount = useCallback((product, variant) => {
+    if (!automaticDiscounts?.length) return null;
+
+    const productId = product._id || product.id;
+    const variantId = variant._id || variant.id;
+    const categoryId = typeof product.category === 'object' ? product.category?._id : product.category;
+    const brandId = typeof product.brand === 'object' ? product.brand?._id : product.brand;
+
+    for (const discount of automaticDiscounts) {
+      // Skip coupon-only discounts
+      if (discount.couponCode) continue;
+      // Skip BOGO (handled separately)
+      if (discount.type === "BOGO") continue;
+
+      let applies = false;
+
+      // Check specific products
+      if (discount.qualifyingProducts?.length > 0) {
+        const hasProduct = discount.qualifyingProducts.some(
+          p => (p._id || p) === productId
+        );
+        if (hasProduct) applies = true;
+      }
+
+      // Check categories
+      if (!applies && discount.qualifyingCategories?.length > 0) {
+        const hasCategory = discount.qualifyingCategories.some(
+          c => (c._id || c) === categoryId
+        );
+        if (hasCategory) applies = true;
+      }
+
+      // Check brands
+      if (!applies && discount.qualifyingBrands?.length > 0) {
+        const hasBrand = discount.qualifyingBrands.some(
+          b => (b._id || b) === brandId
+        );
+        if (hasBrand) applies = true;
+      }
+
+      // Global discount (no qualifiers)
+      if (!applies &&
+        !discount.qualifyingProducts?.length &&
+        !discount.qualifyingCategories?.length &&
+        !discount.qualifyingBrands?.length
+      ) {
+        applies = true;
+      }
+
+      if (applies) {
+        return discount;
+      }
+    }
+
+    return null;
+  }, [automaticDiscounts]);
+
+  /**
+   * Calculate discount amount for an item
+   */
+  const calculateDiscountAmount = useCallback((price, quantity, discount) => {
+    if (!discount) return 0;
+
+    // Check min purchase amount
+    if (discount.minPurchaseAmount > 0) {
+      const itemTotal = price * quantity;
+      if (itemTotal < discount.minPurchaseAmount) return 0;
+    }
+
+    // Check min quantity
+    if (discount.minQuantity && quantity < discount.minQuantity) {
+      return 0;
+    }
+
+    let discountAmount = 0;
+
+    switch (discount.amountType) {
+      case "Percentage":
+        discountAmount = price * (discount.amountValue / 100);
+        break;
+      case "Fixed":
+        discountAmount = Math.min(discount.amountValue, price);
+        break;
+      case "Set Price":
+        discountAmount = Math.max(0, price - discount.amountValue);
+        break;
+      default:
+        // Default percentage for standard discounts
+        if (discount.amountValue) {
+          discountAmount = price * (discount.amountValue / 100);
+        }
+    }
+
+    return Math.min(discountAmount, price);
+  }, []);
+
   const addToCart = useCallback((product, variantId = null) => {
     const scanMatch = !variantId && search && product.variants?.find(v =>
       v.barcode?.toLowerCase() === search.toLowerCase() ||
@@ -108,6 +213,14 @@ const POS = () => {
     const variantIdStr = variant._id || variant.id;
     const productIdStr = product._id || product.id;
 
+    // Find applicable automatic discount
+    const applicableDiscount = findApplicableDiscount(product, variant);
+    const autoDiscount = applicableDiscount
+      ? calculateDiscountAmount(price, 1, applicableDiscount)
+      : 0;
+
+    const finalPrice = Math.max(0, price - autoDiscount);
+
     setCart((prev) => {
       const existing = prev.find((i) => i.productId === productIdStr && i.variantId === variantIdStr);
       if (existing) {
@@ -115,24 +228,55 @@ const POS = () => {
           toast.error("Stock limit reached");
           return prev;
         }
-        return prev.map((i) => (i.productId === productIdStr && i.variantId === variantIdStr ? { ...i, quantity: i.quantity + 1 } : i));
+        // Recalculate discount for new quantity
+        const newQty = existing.quantity + 1;
+        const newAutoDiscount = applicableDiscount
+          ? calculateDiscountAmount(price, newQty, applicableDiscount)
+          : 0;
+
+        return prev.map((i) => (i.productId === productIdStr && i.variantId === variantIdStr
+          ? {
+              ...i,
+              quantity: newQty,
+              autoDiscount: newAutoDiscount,
+              price: Math.max(0, i.originalPrice - newAutoDiscount)
+            }
+          : i));
       }
 
       const attrStr = variant.attributes?.map(a => `${a.value}`).join(", ");
       const displayName = attrStr ? `${product.productName} (${attrStr})` : product.productName;
 
-      return [...prev, {
+      const newItem = {
         productId: productIdStr,
         variantId: variantIdStr,
         name: displayName,
         originalPrice: price,
-        price: price,
+        price: finalPrice,
+        autoDiscount: autoDiscount,
+        autoDiscountName: applicableDiscount?.name,
+        autoDiscountId: applicableDiscount?._id,
         itemDiscount: 0,
         quantity: 1,
         image: variant.images?.[0] || product.image,
         stock: variant.stock,
         taxRate: product.taxRate || 0,
-      }];
+        category: product.category,
+        brand: product.brand,
+      };
+
+      // Show toast if discount applied
+      if (autoDiscount > 0) {
+        toast.success(
+          <div className="flex items-center gap-2">
+            <Tag className="h-4 w-4" />
+            <span>Discount applied: {applicableDiscount.name} (-{formatCurrency(autoDiscount)})</span>
+          </div>,
+          { duration: 2000 }
+        );
+      }
+
+      return [...prev, newItem];
     });
 
     setVariantPickerOpen(false);
@@ -141,7 +285,7 @@ const POS = () => {
     if (search && (variant.barcode?.toLowerCase() === search.toLowerCase() || variant.sku?.toLowerCase() === search.toLowerCase())) {
       setSearch("");
     }
-  }, [search, settings]);
+  }, [search, settings, automaticDiscounts, findApplicableDiscount, calculateDiscountAmount, formatCurrency]);
 
   const updateQty = (id, variantId, delta) => {
     setCart((prev) => prev.map((i) => {
@@ -151,7 +295,22 @@ const POS = () => {
           toast.error("Stock limit reached");
           return i;
         }
-        return { ...i, quantity: newQty };
+
+        // Recalculate auto discount for new quantity
+        const product = products.find(p => p._id === id || p.id === id);
+        const discount = activeDiscounts.find(d => d._id === i.autoDiscountId);
+
+        let newAutoDiscount = 0;
+        if (discount && product) {
+          newAutoDiscount = calculateDiscountAmount(i.originalPrice, newQty, discount);
+        }
+
+        return {
+          ...i,
+          quantity: newQty,
+          autoDiscount: newAutoDiscount,
+          price: Math.max(0, i.originalPrice - newAutoDiscount - i.itemDiscount)
+        };
       }
       return i;
     }));
@@ -161,18 +320,46 @@ const POS = () => {
     setCart((prev) => prev.map((i) => {
       if (i.productId !== id || i.variantId !== variantId) return i;
       const d = Math.min(discount, i.originalPrice);
-      return { ...i, itemDiscount: d, price: i.originalPrice - d };
+      return { ...i, itemDiscount: d, price: Math.max(0, i.originalPrice - i.autoDiscount - d) };
     }));
   };
 
   const removeItem = (id, variantId) => setCart((prev) => prev.filter((i) => !(i.productId === id && i.variantId === variantId)));
 
+  // Coupon handling
+  const handleApplyCoupon = () => {
+    if (!couponCode.trim()) {
+      toast.error("Please enter a coupon code");
+      return;
+    }
+
+    const result = applyCoupon(couponCode.trim(), cart, subtotal);
+
+    if (result.valid) {
+      setAppliedCoupon(result);
+      toast.success(`Coupon "${result.name}" applied! Discount: ${formatCurrency(result.discount)}`);
+      setCouponCode("");
+    } else {
+      toast.error(result.message || "Invalid coupon");
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    toast.success("Coupon removed");
+  };
+
+  // Calculations
   const subtotal = useMemo(() => cart.reduce((sum, i) => sum + i.originalPrice * i.quantity, 0), [cart]);
+  const autoDiscountsTotal = useMemo(() => cart.reduce((sum, i) => sum + (i.autoDiscount || 0) * i.quantity, 0), [cart]);
   const itemDiscountsTotal = useMemo(() => cart.reduce((sum, i) => sum + i.itemDiscount * i.quantity, 0), [cart]);
   const cartDiscPct = parseFloat(cartDiscountPercent) || 0;
-  const globalDiscountAmt = (subtotal - itemDiscountsTotal) * (cartDiscPct / 100);
+  const globalDiscountAmt = (subtotal - autoDiscountsTotal - itemDiscountsTotal) * (cartDiscPct / 100);
+  const couponDiscount = appliedCoupon?.discount || 0;
+  const totalDiscount = autoDiscountsTotal + itemDiscountsTotal + globalDiscountAmt + couponDiscount;
+  const taxableAmount = subtotal - autoDiscountsTotal - itemDiscountsTotal - globalDiscountAmt;
   const taxTotal = useMemo(() => cart.reduce((sum, i) => sum + (i.price * i.quantity * (i.taxRate / 100)), 0), [cart]);
-  const total = useMemo(() => subtotal - itemDiscountsTotal - globalDiscountAmt + taxTotal, [subtotal, itemDiscountsTotal, globalDiscountAmt, taxTotal]);
+  const total = useMemo(() => subtotal - totalDiscount + taxTotal, [subtotal, totalDiscount, taxTotal]);
 
   const quickAmounts = [5, 10, 20, 50, 100, 500, 1000];
   const changeAmount = cashReceived ? (parseFloat(cashReceived) - total).toFixed(2) : "0.00";
@@ -189,8 +376,10 @@ const POS = () => {
         variantId: i.variantId,
         quantity: i.quantity,
         manualDiscountPercent: i.itemDiscount > 0 ? (i.itemDiscount / i.originalPrice) * 100 : 0,
+        autoDiscountId: i.autoDiscountId,
       })),
       globalDiscountPercent: parseFloat(cartDiscountPercent) || 0,
+      couponCode: appliedCoupon?.couponId,
       paymentMethod: paymentMethod === "Cash" ? "CASH" : (paymentMethod === "Card" ? "CARD" : "OTHER"),
       customer: selectedCustomer?._id || null,
       customerName: selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}` : 'Walk-in',
@@ -225,6 +414,8 @@ const POS = () => {
       setCartDiscountPercent("");
       setCashReceived("");
       setSelectedPaymentMethod(null);
+      setAppliedCoupon(null);
+      setCouponCode("");
       setReceiptOpen(true);
       setSelectedCustomer(null);
       toast.success(`Sale Completed: ${sale.billNumber}`);
@@ -257,6 +448,7 @@ const POS = () => {
     setCart([]);
     setHoldOpen(false);
     setSelectedCustomer(null);
+    setAppliedCoupon(null);
     toast.success(`Session held for ${bill.customerName}`);
   };
 
@@ -342,28 +534,28 @@ const POS = () => {
         </div>
 
         <div class="divider"></div>
-        
+
         <div class="info-row"><span>Bill No:</span><span class="bold">${lastSale.id}</span></div>
         <div class="info-row"><span>Date:</span><span>${lastSale.date}</span></div>
         <div class="info-row"><span>Cashier:</span><span>${user?.firstName} ${user?.lastName}</span></div>
         <div class="info-row"><span>Customer:</span><span>${lastSale.customer}</span></div>
-        
+
         <div class="divider"></div>
         <div class="bold" style="margin-bottom: 5px;">ITEMS</div>
-        
+
         ${itemsHtml}
-        
+
         <div class="divider"></div>
-        
+
         <div class="summary-row"><span>Subtotal</span><span>${formatCurrency(lastSale.subtotal)}</span></div>
         ${lastSale.discount > 0 ? `<div class="summary-row"><span>Total Discount</span><span>-${formatCurrency(lastSale.discount)}</span></div>` : ""}
         <div class="summary-row"><span>Total Tax</span><span>${formatCurrency(lastSale.tax)}</span></div>
-        
+
         <div class="total-row">
           <span>TOTAL</span>
           <span>${formatCurrency(lastSale.total)}</span>
         </div>
-        
+
         <div class="divider"></div>
         <div class="info-row"><span>Payment Method:</span><span class="bold">${lastSale.payment}</span></div>
         ${lastSale.payment === 'CASH' && lastSale.amountReceived > 0 ? `
@@ -436,13 +628,21 @@ const POS = () => {
           onAddToCart={addToCart}
           onLoadHeld={() => setLoadHeldOpen(true)}
           formatCurrency={formatCurrency}
+          activeDiscounts={automaticDiscounts}
         />
 
         <CartSidebar
           cart={cart}
           subtotal={subtotal}
+          autoDiscountsTotal={autoDiscountsTotal}
           itemDiscountsTotal={itemDiscountsTotal}
           globalDiscountAmt={globalDiscountAmt}
+          couponDiscount={couponDiscount}
+          appliedCoupon={appliedCoupon}
+          couponCode={couponCode}
+          setCouponCode={setCouponCode}
+          handleApplyCoupon={handleApplyCoupon}
+          removeCoupon={removeCoupon}
           taxTotal={taxTotal}
           total={total}
           formatCurrency={formatCurrency}

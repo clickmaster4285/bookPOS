@@ -97,7 +97,7 @@ const ProductGallery = ({
                 onClick={() => onAddToCart(p)}
                 disabled={stock === 0}
                 className={`
-                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card min-h-[280px]
+                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card min-h-70
                   ${stock === 0 ? "opacity-60 grayscale-[0.5] cursor-not-allowed" : "hover:shadow-2xl hover:shadow-slate-200/50 hover:-translate-y-1.5 hover:border-primary/20 active:scale-[0.98] cursor-pointer"}
                 `}
                >
