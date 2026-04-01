@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart, Gift, PercentIcon } from "lucide-react";
+import { Plus, Minus, X, Tag, Percent, Pause, Trash2, ShoppingCart, Gift, PercentIcon, AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,8 @@ const CartSidebar = ({
   setCart,
   isSaleProcessing
 }) => {
+  const hasStockErrors = cart.some(item => item.stockError);
+
   return (
     <Card className="w-115 shrink-0 flex flex-col border-slate-200 shadow-xl bg-white rounded-3xl overflow-hidden">
       <CardHeader className="py-4 px-5 border-b bg-white">
@@ -71,19 +73,30 @@ const CartSidebar = ({
         ) : (
           <div className="divide-y divide-slate-100 pb-4">
             {cart.map((item) => (
-              <div key={`${item.productId}-${item.variantId}`} className="p-4 space-y-3 hover:bg-white transition-all group">
+              <div key={`${item.productId}-${item.variantId}`} className={`p-4 space-y-3 hover:bg-white transition-all group ${item.stockError ? 'bg-red-50/50 hover:bg-red-50' : ''}`}>
                 <div className="flex gap-3">
                   <div className="relative shrink-0">
-                    <ProductImage src={getImageUrl(item.image)} alt={item.name} size="sm" className="h-12 w-12 rounded-xl object-cover border border-slate-100 shadow-sm" />
+                    <ProductImage src={getImageUrl(item.image)} alt={item.name} size="sm" className={`h-12 w-12 rounded-xl object-cover border shadow-sm ${item.stockError ? 'border-red-200' : 'border-slate-100'}`} />
+                    {item.stockError && (
+                        <div className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5 border-2 border-white shadow-sm">
+                            <AlertTriangle className="h-2.5 w-2.5" />
+                        </div>
+                    )}
                   </div>
                   
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-bold text-slate-800 leading-tight group-hover:text-primary transition-colors line-clamp-2">{item.name}</p>
+                    <p className={`text-[13px] font-bold leading-tight line-clamp-2 transition-colors ${item.stockError ? 'text-red-700' : 'text-slate-800 group-hover:text-primary'}`}>{item.name}</p>
                     <div className="flex items-center gap-2 mt-1">
-                       <span className="text-[12px] font-medium text-slate-500">{formatCurrency(item.price)}</span>
+                       <span className={`text-[12px] font-medium ${item.stockError ? 'text-red-600' : 'text-slate-500'}`}>{formatCurrency(item.price)}</span>
                        {(item.itemDiscount > 0 || item.autoDiscount > 0) && <span className="text-[11px] text-slate-300 line-through">{formatCurrency(item.originalPrice)}</span>}
+                       {item.taxRate > 0 && <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 rounded-md bg-blue-50 text-blue-600 border-blue-100">+{item.taxRate}% TAX</Badge>}
                     </div>
-                    {item.autoDiscount > 0 && (
+                    {item.stockError && (
+                        <p className="text-[10px] font-bold text-red-500 mt-1 flex items-center gap-1 uppercase tracking-tight">
+                            <AlertTriangle className="h-3 w-3" /> Insufficient Stock ({item.stock} available)
+                        </p>
+                    )}
+                    {item.autoDiscount > 0 && !item.stockError && (
                       <div className="flex items-center gap-1 mt-1">
                         <Gift className="h-3 w-3 text-emerald-500" />
                         <span className="text-[10px] font-semibold text-emerald-600">
@@ -100,23 +113,23 @@ const CartSidebar = ({
                     >
                       <X className="h-4 w-4" />
                     </button>
-                    <span className="text-[14px] font-bold text-primary">{formatCurrency(item.price * item.quantity)}</span>
+                    <span className={`text-[14px] font-bold ${item.stockError ? 'text-red-600' : 'text-primary'}`}>{formatCurrency(item.price * item.quantity)}</span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between">
                   {/* Quantity Controls */}
-                  <div className="flex items-center bg-white rounded-lg p-0.5 border border-slate-200">
+                  <div className={`flex items-center bg-white rounded-lg p-0.5 border ${item.stockError ? 'border-red-200 ring-2 ring-red-500/10' : 'border-slate-200'}`}>
                     <button 
                       onClick={() => updateQty(item.productId, item.variantId, -1)} 
-                      className="h-7 w-7 rounded flex items-center justify-center hover:bg-slate-50 text-slate-500 transition-all active:scale-95"
+                      className={`h-7 w-7 rounded flex items-center justify-center transition-all active:scale-95 ${item.stockError ? 'hover:bg-red-50 text-red-400' : 'hover:bg-slate-50 text-slate-500'}`}
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-[13px] font-bold w-8 text-center text-slate-800">{item.quantity}</span>
+                    <span className={`text-[13px] font-bold w-8 text-center ${item.stockError ? 'text-red-700' : 'text-slate-800'}`}>{item.quantity}</span>
                     <button 
                       onClick={() => updateQty(item.productId, item.variantId, 1)} 
-                      className="h-7 w-7 rounded flex items-center justify-center hover:bg-slate-50 text-slate-500 transition-all active:scale-95"
+                      className={`h-7 w-7 rounded flex items-center justify-center transition-all active:scale-95 ${item.stockError ? 'hover:bg-red-50 text-red-400' : 'hover:bg-slate-50 text-slate-500'}`}
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -141,6 +154,16 @@ const CartSidebar = ({
       </CardContent>
 
       <div className="border-t bg-white p-5 space-y-3 shadow-[0_-4px_15px_rgba(0,0,0,0.02)]">
+        {/* Stock Warning Summary */}
+        {hasStockErrors && (
+            <div className="bg-red-50 border border-red-100 rounded-xl p-3 flex items-start gap-3 animate-pulse">
+                <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                <p className="text-[11px] font-bold text-red-600 leading-tight uppercase tracking-tight">
+                    Stock shortage detected. Please adjust quantities or remove flagged items before finishing.
+                </p>
+            </div>
+        )}
+
         {/* Coupon Code Input */}
         {!appliedCoupon && (
           <div className="flex gap-2">
@@ -240,14 +263,14 @@ const CartSidebar = ({
           </div>
           
           {/* Total */}
-          <div className="flex justify-between items-center bg-slate-900 rounded-xl p-4 shadow-lg shadow-slate-200 mt-1 overflow-hidden relative group">
-            <div className="absolute inset-0 bg-linear-to-r from-primary/10 to-transparent opacity-50" />
+          <div className={`flex justify-between items-center rounded-xl p-4 shadow-lg mt-1 overflow-hidden relative group transition-all ${hasStockErrors ? 'bg-red-600 shadow-red-200' : 'bg-slate-900 shadow-slate-200'}`}>
+            <div className={`absolute inset-0 bg-linear-to-r from-white/10 to-transparent opacity-50`} />
             <div className="relative z-10">
               <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest leading-none mb-1">Total Pay</p>
               <span className="text-xl font-bold text-white tracking-tight">{formatCurrency(total)}</span>
             </div>
             <div className="h-10 w-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/10 relative z-10 group-hover:bg-primary transition-colors">
-              <ShoppingCart className="h-5 w-5 text-white" />
+              {hasStockErrors ? <AlertTriangle className="h-5 w-5 text-white" /> : <ShoppingCart className="h-5 w-5 text-white" />}
             </div>
           </div>
         </div>
@@ -255,12 +278,13 @@ const CartSidebar = ({
         {/* Action Buttons */}
         <div className="flex gap-3">
           <Button 
-            className="flex-1 h-11 rounded-2xl text-[17px] font-bold shadow-xl shadow-primary/30 transition-all hover:scale-[1.02] hover:shadow-primary/40 active:scale-[0.98] relative overflow-hidden group" 
+            className={`flex-1 h-11 rounded-2xl text-[17px] font-bold shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] relative overflow-hidden group ${hasStockErrors ? 'bg-red-500 hover:bg-red-600 shadow-red-300' : 'shadow-primary/30 hover:shadow-primary/40'}`} 
             disabled={cart.length === 0 || isSaleProcessing} 
             onClick={() => setPaymentOpen(true)}
           >
-            <span className="relative z-10">{isSaleProcessing ? "Processing..." : "Finish Sale"}</span>
-            {isSaleProcessing ? "Processing..." : "Finish Sale"}
+            <span className="relative z-10">
+                {isSaleProcessing ? "Processing..." : hasStockErrors ? "Check Stock Errors" : "Finish Sale"}
+            </span>
           </Button>
           <div className="flex gap-2 shrink-0">
             <div className="relative group">

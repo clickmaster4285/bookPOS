@@ -87,6 +87,7 @@ const AppRoutes = () => {
       {/* Bundle Module */}
       <Route path="/bundles" element={<ProtectedRoute><Layout><Bundles /></Layout></ProtectedRoute>} />
       <Route path="/bundles/new" element={<ProtectedRoute><Layout><BundleForm /></Layout></ProtectedRoute>} />
+      <Route path="/bundles/edit/:id" element={<ProtectedRoute><Layout><BundleForm /></Layout></ProtectedRoute>} />
 
       {/* Utilities/Other */}
       <Route path="/categories" element={<ProtectedRoute><Layout><Categories /></Layout></ProtectedRoute>} />

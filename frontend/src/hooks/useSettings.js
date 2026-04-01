@@ -3,7 +3,8 @@ import { useGetSettings } from '@/features/settings.api';
 import { getImageUrl } from '@/lib/utils';
 
 export const useSettings = () => {
-  const { data: settings, isLoading, isError, refetch } = useGetSettings();
+  const { data: settingsData, isLoading, isError, refetch } = useGetSettings();
+  const settings = settingsData?.data;
 
   const logoUrl = useMemo(() => {
     return getImageUrl(settings?.logo);
