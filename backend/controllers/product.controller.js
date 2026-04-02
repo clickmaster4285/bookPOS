@@ -297,14 +297,35 @@ const getAllProducts = async (req, res, next) => {
 
 const getProductStats = async (req, res, next) => {
     try {
+        const { startDate, endDate } = req.query;
+        
+        // Build date filter
+        const dateFilter = {};
+        if (startDate || endDate) {
+            if (startDate) {
+                const start = new Date(startDate);
+                start.setHours(0, 0, 0, 0);
+                dateFilter.createdAt = { $gte: start };
+            }
+            if (endDate) {
+                const end = new Date(endDate);
+                end.setHours(23, 59, 59, 999);
+                dateFilter.createdAt = { ...dateFilter.createdAt, $lte: end };
+            }
+        }
 
-        const initialMatch = { isDeleted: false };
+        const matchStage = { 
+            isDeleted: false,
+            ...dateFilter
+        };
 
         const [totalProductsResult, categoryStats, brandStats] = await Promise.all([
             Product.aggregate([
+                { $match: matchStage },
                 { $count: 'total' }
             ]),
             Product.aggregate([
+                { $match: matchStage },
                 { $group: { _id: '$category', count: { $sum: 1 } } },
                 {
                     $lookup: {

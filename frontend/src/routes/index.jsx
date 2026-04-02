@@ -52,13 +52,13 @@ const AppRoutes = () => {
       <Route path="/login" element={<Login />} />
 
       {/* Private Routes (Wrapped in ProtectedRoute and Layout) */}
-      <Route 
-        path="/dashboard" 
+      <Route
+        path="/dashboard"
         element={
           <ProtectedRoute>
             <Layout><Dashboard /></Layout>
           </ProtectedRoute>
-        } 
+        }
       />
 
       {/* Product Module */}

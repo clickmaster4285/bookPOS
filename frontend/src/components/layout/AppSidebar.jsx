@@ -16,7 +16,8 @@ import {
   ChevronRight,
   Bookmark,
   Tag,
-  Store
+  Store,
+  History
 } from "lucide-react";
 import NavLink from "./NavLink";
 import {
@@ -48,6 +49,7 @@ const navItems = [
   { title: "Discounts", url: "/discounts", icon: Percent },
   { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Employees", url: "/employees", icon: UsersRound },
+  { title: "Activity Logs", url: "/activity-logs", icon: History },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

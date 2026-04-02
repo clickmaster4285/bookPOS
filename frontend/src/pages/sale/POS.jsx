@@ -190,24 +190,6 @@ const POS = () => {
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">Checkout Terminal</h1>
           <p className="text-slate-400 text-sm font-medium">Create and manage your bookstore sales sessions</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" asChild className="rounded-xl border-slate-200">
-            <Link to="/settings">
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
-            </Link>
-          </Button>
-          <div className="h-10 w-[1px] bg-slate-100 mx-1" />
-          <div className="flex items-center gap-3 bg-white border border-slate-100 px-4 py-2 rounded-2xl shadow-sm">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <UserIcon className="h-4 w-4" />
-            </div>
-            <div className="flex flex-col">
-              <p className="text-[12px] font-bold text-slate-900 leading-none">{user?.firstName} {user?.lastName}</p>
-              <p className="text-[10px] text-slate-400 font-medium mt-1 uppercase tracking-tighter">{user?.role}</p>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="flex gap-6 flex-1 min-h-0">

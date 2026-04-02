@@ -91,7 +91,7 @@ const ProductGallery = ({
                     <button
                         key={item._id}
                         onClick={() => onAddBundle(item)}
-                        className="relative flex flex-col bg-white border border-primary/10 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1.5 hover:border-primary/40 active:scale-[0.98] cursor-pointer"
+                        className="relative flex flex-col bg-white border border-primary/10 h-56 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1.5 hover:border-primary/40 active:scale-[0.98] cursor-pointer"
                     >
                         <div className="h-28 bg-primary/5 flex items-center justify-center relative group/img shrink-0">
                             <div className="h-16 w-16 bg-white rounded-2xl shadow-sm flex items-center justify-center text-primary group-hover/card:scale-110 transition-transform duration-500">
@@ -136,7 +136,7 @@ const ProductGallery = ({
                 onClick={() => onAddToCart(item)}
                 disabled={stock === 0}
                 className={`
-                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden text-left transition-all duration-500 group/card
+                  relative flex flex-col bg-white border border-slate-100 rounded-2xl overflow-hidden h-56 text-left transition-all duration-500 group/card
                   ${stock === 0 ? "opacity-60 grayscale-[0.5] cursor-not-allowed" : "hover:shadow-2xl hover:shadow-slate-200/50 hover:-translate-y-1.5 hover:border-primary/20 active:scale-[0.98] cursor-pointer"}
                 `}
                >
