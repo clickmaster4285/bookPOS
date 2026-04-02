@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen } from "lucide-react";
 import AppRoutes from "./routes";
+import Loading from '@/components/loading';
 
 const queryClient = new QueryClient();
 
@@ -58,7 +59,8 @@ const App = () => {
             <Toaster />
             <Sonner />
             <AnimatePresence>
-               {isInitializing && <SplashScreen />}
+               {/* {isInitializing && <SplashScreen />} */}
+               {isInitializing && <Loading />}
             </AnimatePresence>
             {!isInitializing && (
                <BrowserRouter>
