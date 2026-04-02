@@ -54,7 +54,7 @@ const AnimatedBackground = () => (<>
   {/* Gradient mesh background */}
   <div className="absolute inset-0 overflow-hidden">
     <motion.div
-      className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary/15 to-accent/10"
+      className="absolute inset-0 bg-linear-to-br from-primary/20 via-secondary/15 to-accent/10"
       style={{
         backgroundSize: "200% 200%"
       }}
@@ -71,7 +71,7 @@ const AnimatedBackground = () => (<>
 
   {/* Floating shapes */}
   <FloatingShape className="w-96 h-96 bg-primary/40 top-[-10%] left-[-10%] rounded-full blur-3xl" delay={0} />
-  <FloatingShape className="w-[32rem] h-[32rem] bg-secondary/35 bottom-[-10%] right-[-10%] rounded-full blur-3xl" delay={5} />
+  <FloatingShape className="w-lg h-[32rem] bg-secondary/35 bottom-[-10%] right-[-10%] rounded-full blur-3xl" delay={5} />
   <FloatingShape className="w-80 h-80 bg-accent/30 top-[40%] right-[-5%] rounded-full blur-3xl" delay={10} />
 
   {/* Grid pattern with SVG for guaranteed visibility */}

@@ -96,7 +96,7 @@ const Suppliers = () => {
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full md:w-[180px] h-11">
+            <SelectTrigger className="w-full md:w-45 h-11">
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
             <SelectContent>

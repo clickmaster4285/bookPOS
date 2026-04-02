@@ -86,7 +86,7 @@ const Reports = () => {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex items-center justify-center min-h-100">
           <div className="text-center">
             <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
             <p className="text-muted-foreground">Loading reports...</p>
@@ -125,7 +125,7 @@ const Reports = () => {
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex items-center justify-center h-[280px]">
+                <div className="flex items-center justify-center h-70">
                   <p className="text-muted-foreground">No sales data for the selected period</p>
                 </div>
               )}
@@ -158,7 +158,7 @@ const Reports = () => {
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex items-center justify-center h-[280px]">
+                <div className="flex items-center justify-center h-70">
                   <p className="text-muted-foreground">No category data available</p>
                 </div>
               )}
