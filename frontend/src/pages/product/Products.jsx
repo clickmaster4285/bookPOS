@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Search, Plus, Edit, Trash2, Eye, PackagePlus, AlertTriangle, LayoutGrid, ListFilter, Package } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProductImage from "@/components/ProductImage";
 import { useGetAllProducts, useDeleteProduct, useGetProductStats } from "@/features/product.api";
 import { useSettings } from "@/hooks/useSettings";
+import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
 import { getImageUrl } from "@/lib/utils";
 import EmptyState from "@/components/EmptyState";
@@ -43,10 +44,13 @@ const Products = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
+  
+  // Debounce search term to reduce API calls
+  const debouncedSearch = useDebounce(searchTerm, 500);
 
-  // Fetch real data
+  // Fetch real data with debounced search
   const { data: productsData, isLoading } = useGetAllProducts({
-    search: searchTerm,
+    search: debouncedSearch,
     category: categoryFilter !== "all" ? categoryFilter : undefined,
     // Note: Stock filter might need backend implementation or client-side filtering
   });

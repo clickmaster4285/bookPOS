@@ -19,6 +19,7 @@ import {
 import EmptyState from "@/components/EmptyState";
 import { toast } from "sonner";
 import { useGetAllCategories, useDeleteCategory } from "@/features/category.api";
+import { useDebounce } from "@/hooks/useDebounce";
 import CategoryModal from "./CategoryModal";
 
 const Categories = () => {
@@ -26,10 +27,13 @@ const Categories = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  
+  // Debounce search term to reduce API calls
+  const debouncedSearch = useDebounce(searchTerm, 500);
 
-  // Fetch categories with filters
+  // Fetch categories with debounced search
   const { data: categoriesData, isLoading } = useGetAllCategories(
-    { search: searchTerm }
+    { search: debouncedSearch }
   );
 
   const deleteMutation = useDeleteCategory();
@@ -38,11 +42,10 @@ const Categories = () => {
     return categoriesData?.data || [];
   }, [categoriesData]);
 
-  // Filter categories client-side for status filter
+  // Filter categories client-side for status
   const filteredCategories = useMemo(() => {
     if (statusFilter === "all") return categories;
-    const isActive = statusFilter === "ACTIVE";
-    return categories.filter(cat => cat.isActive === isActive);
+    return categories.filter(cat => cat.status === statusFilter);
   }, [categories, statusFilter]);
 
   const handleDelete = async (id) => {
@@ -78,7 +81,7 @@ const Categories = () => {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="page-title text-3xl font-bold tracking-tight">Categories</h1>
-          <p className="text-muted-foreground mt-1">Manage product categories and organization.</p>
+          <p className="text-muted-foreground mt-1">Organize your products into categories for better management.</p>
         </div>
         <Button
           className="flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all"
@@ -122,55 +125,60 @@ const Categories = () => {
       ) : filteredCategories.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredCategories.map((category) => (
-            <Card key={category._id} className="p-5 flex items-center justify-between hover:border-primary/30 transition-all shadow-sm hover:shadow-md border-muted group rounded-2xl bg-card">
-              <div className="flex items-center gap-4">
-                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
-                  <Tag className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg leading-none">{category.name}</h3>
-                  {category.category_code && (
-                    <p className="text-xs text-muted-foreground mt-1">{category.category_code}</p>
-                  )}
-                  <div className="flex items-center gap-2 mt-2">
-                    {category.isActive ? (
-                      <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
-                        <CheckCircle2 className="h-2.5 w-2.5" /> Active
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
-                        <XCircle className="h-2.5 w-2.5" /> Inactive
-                      </span>
+            <Card
+              key={category._id}
+              className="p-5 hover:border-primary/30 transition-all shadow-sm hover:shadow-md border-muted group rounded-2xl bg-card"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="h-14 w-14 rounded-2xl bg-primary/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
+                    <Tag className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg leading-none">{category.name}</h3>
+                    {category.category_code && (
+                      <p className="text-xs text-muted-foreground mt-1">{category.category_code}</p>
                     )}
-                    {category.category_type && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                        {category.category_type}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {category.status === "ACTIVE" ? (
+                        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
+                          <CheckCircle2 className="h-2.5 w-2.5" /> Active
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
+                          <XCircle className="h-2.5 w-2.5" /> Inactive
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-muted transition-colors">
+                      <MoreHorizontal className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40 p-1">
+                    <DropdownMenuItem
+                      className="flex items-center gap-2 py-2 rounded-lg cursor-pointer"
+                      onClick={() => handleEdit(category)}
+                    >
+                      <Edit className="h-4 w-4" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="flex items-center gap-2 py-2 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                      onClick={() => handleDelete(category._id)}
+                    >
+                      <Trash2 className="h-4 w-4" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-muted transition-colors">
-                    <MoreHorizontal className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40 p-1">
-                  <DropdownMenuItem
-                    className="flex items-center gap-2 py-2 rounded-lg cursor-pointer"
-                    onClick={() => handleEdit(category)}
-                  >
-                    <Edit className="h-4 w-4" /> Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="flex items-center gap-2 py-2 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                    onClick={() => handleDelete(category._id)}
-                  >
-                    <Trash2 className="h-4 w-4" /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {category.description && (
+                <p className="text-sm text-muted-foreground mt-4 line-clamp-2 leading-relaxed">
+                  {category.description}
+                </p>
+              )}
             </Card>
           ))}
         </div>
