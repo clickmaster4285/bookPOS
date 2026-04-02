@@ -3,25 +3,44 @@ const Sale = require('../models/sale.model');
 const Product = require('../models/product.model');
 const Counter = require('../models/counter.model');
 const DiscountPromotion = require('../models/discount.model');
+const { checkRequiredFields } = require('../utils/errorFormatter');
+
+// Required fields for processing a return
+const REQUIRED_FIELDS = ['saleId', 'returnedItems'];
 
 // Helper to generate Return Number: RTN-YYYYMMDD-[BASE36]
 const generateReturnNumber = async () => {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
-    const counter = await Counter.findOneAndUpdate(
-        { id: 'sale_return' },
-        [{ $set: { 
-            seq: { $cond: { if: { $eq: ["$lastDate", dateStr] }, then: { $add: ["$seq", 1] }, else: 1 } },
-            lastDate: dateStr 
-        }}],
-        { upsert: true, new: true }
+
+    // 1. Try to increment if date matches
+    let counter = await Counter.findOneAndUpdate(
+        { id: 'sale_return', lastDate: dateStr },
+        { $inc: { seq: 1 } },
+        { new: true }
     );
+
+    // 2. If no match (new day or first ever), reset/upsert
+    if (!counter) {
+        counter = await Counter.findOneAndUpdate(
+            { id: 'sale_return' },
+            { $set: { seq: 1, lastDate: dateStr } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+    }
+
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
     return `RTN-${dateStr}-${serial}`;
 };
 
 exports.processReturn = async (req, res) => {
     try {
+        // Check required fields
+        const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+        if (missingFieldsError) {
+            return res.status(400).json(missingFieldsError);
+        }
+
         const { saleId, type, returnedItems, exchangedItems } = req.body;
         const userId = req.user._id;
 
@@ -33,251 +52,315 @@ exports.processReturn = async (req, res) => {
         const originalSale = await Sale.findById(saleId);
         if (!originalSale) throw new Error('Original sale not found');
 
-        const returnNumber = await generateReturnNumber();
-        let totalRefundValue = 0; // Credit from items handed back (Price paid + Tax)
+        // 2. Check for already returned items
+        const existingReturns = await SaleReturn.find({ 
+            originalSale: saleId, 
+            status: 'COMPLETED' 
+        }).populate('originalSale');
+        
+        // Build a map of already returned quantities
+        const returnedQtyMap = {};
+        existingReturns.forEach(ret => {
+            ret.returnedItems.forEach(item => {
+                const key = `${item.product.toString()}-${item.variantId.toString()}`;
+                returnedQtyMap[key] = (returnedQtyMap[key] || 0) + item.quantity;
+            });
+        });
 
-        // 2. Process Returned Items (Credit Calculation)
+        // Validate that we're not returning more than available
+        for (const item of returnedItems) {
+            const productId = item.product?._id || item.product;
+            const variantId = item.variantId?._id || item.variantId;
+            const key = `${productId.toString()}-${variantId.toString()}`;
+            
+            // Find original item quantity
+            const originalItem = originalSale.items.find(
+                i => i.product.toString() === productId.toString() && i.variantId.toString() === variantId.toString()
+            );
+
+            if (!originalItem) {
+                throw new Error(`Item ${item.productName || productId} was not part of the original sale`);
+            }
+
+            // Check if already returned
+            const alreadyReturned = returnedQtyMap[key] || 0;
+            const availableForReturn = originalItem.quantity - alreadyReturned;
+
+            if (availableForReturn <= 0) {
+                throw new Error(`Item ${originalItem.productName} has already been fully returned`);
+            }
+
+            if (item.quantity > availableForReturn) {
+                throw new Error(`Cannot return ${item.quantity} of ${originalItem.productName}. Only ${availableForReturn} available for return (already returned ${alreadyReturned} of ${originalItem.quantity})`);
+            }
+        }
+
+        const returnNumber = await generateReturnNumber();
+        let totalRefundValue = 0;
+
+        // 3. Process Returned Items (Credit Calculation)
         const cleanedReturnedItems = [];
         for (const item of returnedItems) {
             const productId = item.product?._id || item.product;
             const variantId = item.variantId?._id || item.variantId;
 
-            if (!productId || !variantId) throw new Error('Invalid product or variant ID in return list');
-
             const originalItem = originalSale.items.find(
                 i => i.product.toString() === productId.toString() && i.variantId.toString() === variantId.toString()
             );
 
-            if (!originalItem) throw new Error(`Item ${item.productName || productId} was not part of the original sale`);
-            
-            // Calculate credit: What the customer actually paid (unitPrice) + the tax on that paid amount
-            const itemCredit = (originalItem.unitPrice * item.quantity);
-            const itemTaxCredit = (itemCredit * (originalItem.taxRate || 0)) / 100;
-            
-            totalRefundValue += (itemCredit + itemTaxCredit);
-
-            if (item.condition === 'GOOD') {
-                await addStockToLocation(productId, variantId, item.quantity);
-            }
+            // Calculate refund value (what customer paid for this item + tax)
+            const itemRefundValue = (originalItem.unitPrice * item.quantity) +
+                ((originalItem.unitPrice * item.quantity) * (originalItem.taxRate / 100));
+            totalRefundValue += itemRefundValue;
 
             cleanedReturnedItems.push({
                 product: productId,
-                variantId: variantId,
-                productName: item.productName || originalItem.productName,
-                sku: item.sku || originalItem.sku,
+                variantId,
+                productName: originalItem.productName,
+                sku: originalItem.sku,
                 quantity: item.quantity,
                 unitPrice: originalItem.unitPrice,
-                condition: item.condition || 'GOOD',
-                reason: item.reason || ''
-            });
-        }
-
-        // 3. Process Exchanged Items (New Debt Calculation)
-        const processedExchanges = [];
-        let totalNewItemsValue = 0;
-
-        if (type === 'EXCHANGE' && exchangedItems && exchangedItems.length > 0) {
-            const now = new Date();
-            const activeAutoDiscounts = await DiscountPromotion.find({
-                status: 'active',
-                autoApply: true,
-                startDate: { $lte: now },
-                $or: [{ endDate: { $exists: false } }, { endDate: { $gt: now } }],
-                $or: [{ isGlobal: true }]
+                reason: item.reason || 'Customer return',
+                condition: item.condition || 'GOOD'
             });
 
-            for (const item of exchangedItems) {
-                const product = await Product.findById(item.product);
-                if (!product) throw new Error(`Product ${item.product} not found.`);
+            // Update stock based on return type
+            const product = await Product.findById(productId);
+            const variant = product.variants.id(variantId);
 
-                const variant = product.variants.id(item.variantId);
-                if (!variant) throw new Error(`Variant ${item.variantId} not found.`);
-
-                const originalUnitPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
-                
-                // Calculate Auto Discount for new item
-                let autoDiscountPercent = 0;
-                const promo = activeAutoDiscounts.find(p => 
-                    p.qualifyingProducts.includes(product._id) || 
-                    p.qualifyingVariants.includes(item.variantId.toString()) ||
-                    p.qualifyingCategories.includes(product.category) ||
-                    p.qualifyingBrands.includes(product.brand)
-                );
-                if (promo && promo.amountType === 'Percentage') autoDiscountPercent = promo.amountValue;
-
-                const discountAmount = (originalUnitPrice * autoDiscountPercent) / 100;
-                const unitPrice = originalUnitPrice - discountAmount;
-                const subtotal = unitPrice * item.quantity;
-                const taxAmount = (subtotal * (product.taxRate || 0)) / 100;
-                const lineTotal = subtotal + taxAmount;
-
-                await deductStockFromLocations(item.product, item.variantId, item.quantity);
-
-                totalNewItemsValue += lineTotal;
-                processedExchanges.push({
-                    product: item.product,
-                    variantId: item.variantId,
-                    productName: product.productName,
-                    sku: variant.sku,
-                    quantity: item.quantity,
-                    originalUnitPrice,
-                    discountPercent: autoDiscountPercent,
-                    discountAmount: discountAmount * item.quantity,
-                    unitPrice,
-                    taxRate: product.taxRate || 0,
-                    taxAmount,
-                    subtotal
+            if (type === 'REFUND') {
+                variant.stock += item.quantity;
+                variant.stockHistory.push({
+                    change: item.quantity,
+                    type: 'RETURN',
+                    reason: `Return ${returnNumber}`,
+                    date: new Date(),
+                    performedBy: userId
+                });
+            } else if (type === 'EXCHANGE') {
+                variant.stockHistory.push({
+                    change: 0,
+                    type: 'RETURN',
+                    reason: `Exchange ${returnNumber}`,
+                    date: new Date(),
+                    performedBy: userId
                 });
             }
 
-            // 4. Exchange Validation: New Value >= Return Credit
-            if (totalNewItemsValue < totalRefundValue) {
-                throw new Error(`The value of replacement items (${totalNewItemsValue.toFixed(2)}) must be greater than or equal to the return credit (${totalRefundValue.toFixed(2)}).`);
+            await product.save();
+        }
+
+        // 4. Process Exchange Items (Debit Calculation) - if any
+        let totalExchangeValue = 0;
+        const cleanedExchangedItems = [];
+
+        if (type === 'EXCHANGE' && exchangedItems && exchangedItems.length > 0) {
+            for (const item of exchangedItems) {
+                const productId = item.product?._id || item.product;
+                const variantId = item.variantId?._id || item.variantId;
+
+                if (!productId || !variantId) throw new Error('Invalid product or variant ID in exchange list');
+
+                const product = await Product.findById(productId);
+                const variant = product.variants.id(variantId);
+
+                if (!variant) throw new Error(`Variant ${variantId} not found`);
+
+                // Get current price
+                const currentPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
+                const itemExchangeValue = (currentPrice * item.quantity) +
+                    ((currentPrice * item.quantity) * (product.taxRate || 0) / 100);
+                totalExchangeValue += itemExchangeValue;
+
+                // Add ALL required fields for exchangedItemSchema
+                cleanedExchangedItems.push({
+                    product: productId,
+                    variantId,
+                    productName: product.productName,
+                    sku: variant.sku,
+                    quantity: item.quantity,
+                    originalUnitPrice: currentPrice,
+                    discountPercent: 0,
+                    discountAmount: 0,
+                    unitPrice: currentPrice,
+                    taxRate: product.taxRate || 0,
+                    taxAmount: ((currentPrice * item.quantity) * (product.taxRate || 0) / 100),
+                    subtotal: itemExchangeValue
+                });
+
+                // Deduct stock for exchange items
+                variant.stock -= item.quantity;
+                variant.stockHistory.push({
+                    change: -item.quantity,
+                    type: 'EXCHANGE',
+                    reason: `Exchange ${returnNumber}`,
+                    date: new Date(),
+                    performedBy: userId
+                });
+
+                await product.save();
             }
         }
 
-        // 5. Create Return Record
-        const saleReturn = new SaleReturn({
+        // 5. Calculate Final Adjustment
+        const balanceAmount = totalRefundValue - totalExchangeValue;
+
+        // 6. Create Return Record
+        const returnRecord = new SaleReturn({
             returnNumber,
             originalSale: saleId,
             type,
             returnedItems: cleanedReturnedItems,
-            exchangedItems: processedExchanges,
-            totalRefundAmount: type === 'RETURN' ? totalRefundValue : 0,
-            totalExchangeDifference: type === 'EXCHANGE' ? (totalNewItemsValue - totalRefundValue) : 0,
+            exchangedItems: cleanedExchangedItems || [],
+            totalRefundValue,
+            totalExchangeValue,
+            balanceAmount,
             performedBy: userId
         });
 
-        await saleReturn.save();
+        await returnRecord.save();
 
-        res.status(201).json({ success: true, data: saleReturn });
+        // 7. Update Original Sale Status
+        if (type === 'REFUND') {
+            originalSale.status = 'REFUNDED';
+        } else if (type === 'EXCHANGE') {
+            originalSale.status = 'EXCHANGED';
+        }
+        await originalSale.save();
 
+        // Populate and return
+        const populatedReturn = await SaleReturn.findById(returnRecord._id)
+            .populate('originalSale', 'billNumber customerName')
+            .populate('performedBy', 'firstName lastName');
+
+        res.status(201).json({
+            success: true,
+            message: `${type.toLowerCase()} processed successfully`,
+            data: populatedReturn
+        });
     } catch (error) {
-        console.error('Process Return Error:', error);
         res.status(400).json({ success: false, message: error.message });
     }
 };
 
-// GET COMPLETE HISTORY OF A BILL
-exports.getSaleHistory = async (req, res) => {
+// Get all returns
+exports.getAllReturns = async (req, res) => {
     try {
-        const { saleId } = req.params;
-        const query = { _id: saleId };
+        const { page = 1, limit = 10, search } = req.query;
+        const skip = (page - 1) * limit;
 
+        let query = {};
 
-        // 1. Fetch original sale
-        const sale = await Sale.findOne(query)
-            .populate('cashier', 'firstName lastName')
-            .populate('customer', 'firstName lastName phonePrimary customerGroup email') // Added customer populate
-            .populate('items.product', 'productName');
+        if (search) {
+            query.$or = [
+                { returnNumber: { $regex: search, $options: 'i' } },
+                { originalSale: { $regex: search, $options: 'i' } }
+            ];
+        }
 
-        if (!sale) return res.status(404).json({ success: false, message: 'Sale not found or access denied' });
-
-        // 2. Fetch all returns/exchanges for this sale
-        const activityLog = await SaleReturn.find({ originalSale: saleId })
-            .populate('performedBy', 'firstName lastName')
-            .sort({ createdAt: 1 });
-
-        // 3. CALCULATE REMAINING RETURNABLE QUANTITIES
-        const returnedCounts = {};
-        activityLog.forEach(activity => {
-            activity.returnedItems.forEach(item => {
-                const key = item.variantId.toString();
-                returnedCounts[key] = (returnedCounts[key] || 0) + item.quantity;
-            });
-        });
-
-        // 4. Attach 'remainingQty' to each item in the original sale
-        const itemsWithBalance = sale.items.map(item => {
-            const itemObj = item.toObject();
-            const alreadyReturned = returnedCounts[item.variantId.toString()] || 0;
-            itemObj.remainingQty = Math.max(0, item.quantity - alreadyReturned);
-            return itemObj;
-        });
+        const [returns, total] = await Promise.all([
+            SaleReturn.find(query)
+                .populate('originalSale', 'billNumber customerName')
+                .populate('performedBy', 'firstName lastName')
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(parseInt(limit)),
+            SaleReturn.countDocuments(query)
+        ]);
 
         res.status(200).json({
             success: true,
-            data: {
-                originalSale: { ...sale.toObject(), items: itemsWithBalance },
-                activityLog,
-                summary: {
-                    totalOriginal: sale.finalAmount,
-                    totalRefunded: activityLog.reduce((acc, act) => acc + (act.totalRefundAmount || 0), 0),
-                    isFullyReturned: itemsWithBalance.every(i => i.remainingQty === 0)
-                }
-            }
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
-    }
-};
-
-// GET ALL RETURNS
-exports.getAllReturns = async (req, res) => {
-    try {
-        const { startDate, endDate, search } = req.query;
-        let query = {};
-
-        if (startDate || endDate) {
-            query.createdAt = {};
-            if (startDate) {
-                const start = new Date(startDate);
-                start.setHours(0, 0, 0, 0);
-                query.createdAt.$gte = start;
-            }
-            if (endDate) {
-                const end = new Date(endDate);
-                end.setHours(23, 59, 59, 999);
-                query.createdAt.$lte = end;
-            }
-        }
-
-        if (search) {
-            query.returnNumber = { $regex: search, $options: 'i' };
-        }
-
-        const [returns, stats] = await Promise.all([
-            SaleReturn.find(query)
-                .populate('originalSale', 'billNumber')
-                .populate('performedBy', 'firstName lastName')
-                .sort({ createdAt: -1 }),
-            
-            SaleReturn.aggregate([
-                { $match: query },
-                {
-                    $group: {
-                        _id: null,
-                        totalRefunded: { $sum: "$totalRefundAmount" },
-                        exchangeBalance: { $sum: "$totalExchangeDifference" },
-                        inventoryRestored: {
-                            $sum: {
-                                $reduce: {
-                                    input: "$returnedItems",
-                                    initialValue: 0,
-                                    in: { $add: ["$$value", { $cond: [{ $eq: ["$$this.condition", "GOOD"] }, "$$this.quantity", 0] }] }
-                                }
-                            }
-                        },
-                        totalDamages: {
-                            $sum: {
-                                $reduce: {
-                                    input: "$returnedItems",
-                                    initialValue: 0,
-                                    in: { $add: ["$$value", { $cond: [{ $eq: ["$$this.condition", "DAMAGED"] }, "$$this.quantity", 0] }] }
-                                }
-                            }
-                        }
-                    }
-                }
-            ])
-        ]);
-        
-        res.status(200).json({ 
-            success: true, 
             data: returns,
-            stats: stats[0] || { totalRefunded: 0, exchangeBalance: 0, inventoryRestored: 0, totalDamages: 0 }
+            pagination: {
+                total,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: Math.ceil(total / limit)
+            }
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
 };
+
+// Get return by ID
+exports.getReturnById = async (req, res) => {
+    try {
+        const returnRecord = await SaleReturn.findById(req.params.id)
+            .populate('originalSale', 'billNumber customerName customerPhone')
+            .populate('performedBy', 'firstName lastName');
+
+        if (!returnRecord) {
+            return res.status(404).json({ success: false, message: 'Return not found' });
+        }
+
+        res.status(200).json({ success: true, data: returnRecord });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Cancel a return
+exports.cancelReturn = async (req, res) => {
+    try {
+        const returnRecord = await SaleReturn.findById(req.params.id);
+
+        if (!returnRecord) {
+            return res.status(404).json({ success: false, message: 'Return not found' });
+        }
+
+        if (returnRecord.status === 'CANCELLED') {
+            return res.status(400).json({ success: false, message: 'Return is already cancelled' });
+        }
+
+        // Reverse stock changes
+        for (const item of returnRecord.returnedItems) {
+            const product = await Product.findById(item.product);
+            const variant = product.variants.id(item.variantId);
+
+            if (returnRecord.type === 'REFUND') {
+                variant.stock -= item.quantity;
+            }
+
+            await product.save();
+        }
+
+        returnRecord.status = 'CANCELLED';
+        await returnRecord.save();
+
+        res.status(200).json({ success: true, message: 'Return cancelled successfully' });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Get sale history with returns
+exports.getSaleHistory = async (req, res) => {
+    try {
+        const { saleId } = req.params;
+        
+        const sale = await Sale.findById(saleId)
+            .populate('cashier', 'firstName lastName')
+            .populate('customer', 'firstName lastName phonePrimary');
+            
+        if (!sale) {
+            return res.status(404).json({ success: false, message: 'Sale not found' });
+        }
+        
+        const returns = await SaleReturn.find({ originalSale: saleId })
+            .populate('performedBy', 'firstName lastName')
+            .sort({ createdAt: -1 });
+        
+        res.status(200).json({
+            success: true,
+            data: {
+                sale,
+                returns
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+module.exports = exports;

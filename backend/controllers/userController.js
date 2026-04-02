@@ -3,19 +3,22 @@ const User = require('../models/User');
 const { generateUserId } = require('../utils/userIdGenerator');
 const { hashPassword } = require('../utils/password');
 const { generateToken } = require('../utils/jwt');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for user creation
+const REQUIRED_FIELDS = ['firstName'];
 
 const createUser = async (req, res, next) => {
   try {
-    const { 
-      firstName, 
-      lastName, 
-      phone, 
-      email, 
-      password, 
-      pin,
+    const {
+      firstName,
+      lastName,
+      phone,
+      email,
+      password,
       hasSystemAccess = false,
       isTwoFactorEnabled = false,
-      role = 'general_staff', 
+      role = 'general_staff',
       transactionLimits,
       hireDate,
       designation,
@@ -24,16 +27,14 @@ const createUser = async (req, res, next) => {
       shift,
       salary,
       address,
-      emergencyContact
+      emergencyContact,
+      permissions
     } = req.body;
 
-    // Base validation
-    if (!firstName) {
-      return res.status(400).json({ message: 'First name is required' });
-    }
-
-    if (!pin) {
-      return res.status(400).json({ message: 'PIN is required for all staff members' });
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
     }
 
     // Conditional validation for system access
@@ -47,15 +48,14 @@ const createUser = async (req, res, next) => {
     if (email) {
       const existingUser = await User.findOne({ email, isDeleted: false });
       if (existingUser) {
-        return res.status(409).json({ message: 'User with this email already exists' });
+        return res.status(409).json(formatDuplicateError(['email']));
       }
     }
 
     const userId = generateUserId({ firstName, lastName, role });
-    
-    // Security: Hash both password and PIN
+
+    // Security: Hash password if provided
     const hashedPassword = password ? await hashPassword(password) : undefined;
-    const hashedPin = await hashPassword(pin.toString());
 
     const userData = {
       userId,
@@ -65,10 +65,10 @@ const createUser = async (req, res, next) => {
       phone,
       hasSystemAccess,
       password: hashedPassword,
-      pin: hashedPin,
       isTwoFactorEnabled,
       role,
       transactionLimits,
+      permissions,
       // Employment
       employment: {
         hireDate: hireDate || Date.now(),
@@ -104,6 +104,7 @@ const getAllUsers = async (req, res, next) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
+    const query = { isDeleted: false };
     const [users, total] = await Promise.all([
       User.find(query)
         .populate('deletedBy', 'firstName lastName')
@@ -134,7 +135,7 @@ const getUserById = async (req, res, next) => {
     const user = await User.findOne(query)
       .populate('deletedBy', 'firstName lastName')
       .select('-password +pin');
-      
+
     if (!user) {
       return res.status(404).json({ message: 'User not found or access denied' });
     }
@@ -165,10 +166,10 @@ const updateUser = async (req, res, next) => {
     }
 
     // --- AUTO-HISTORY LOGIC ---
-    
+
     // 1. Salary Change Detection
-    if (updateFields.salary && 
-       (updateFields.salary.baseAmount !== targetUser.salary?.baseAmount || 
+    if (updateFields.salary &&
+       (updateFields.salary.baseAmount !== targetUser.salary?.baseAmount ||
         updateFields.salary.payType !== targetUser.salary?.payType)) {
       updateFields.$push = updateFields.$push || {};
       updateFields.$push.salaryHistory = {
@@ -180,8 +181,8 @@ const updateUser = async (req, res, next) => {
     }
 
     // 2. Designation/Dept Change Detection
-    if (updateFields.employment && 
-       (updateFields.employment.designation !== targetUser.employment?.designation || 
+    if (updateFields.employment &&
+       (updateFields.employment.designation !== targetUser.employment?.designation ||
         updateFields.employment.department !== targetUser.employment?.department)) {
       updateFields.$push = updateFields.$push || {};
       updateFields.$push.designationHistory = {
@@ -193,8 +194,8 @@ const updateUser = async (req, res, next) => {
     }
 
     // 3. Shift Change Detection
-    if (updateFields.shift && 
-       (updateFields.shift.startTime !== targetUser.shift?.startTime || 
+    if (updateFields.shift &&
+       (updateFields.shift.startTime !== targetUser.shift?.startTime ||
         updateFields.shift.endTime !== targetUser.shift?.endTime)) {
       updateFields.$push = updateFields.$push || {};
       updateFields.$push.shiftHistory = {
@@ -206,9 +207,8 @@ const updateUser = async (req, res, next) => {
       };
     }
 
-    // Hash credentials if updated
+    // Hash password if updated
     if (updateFields.password) updateFields.password = await hashPassword(updateFields.password);
-    if (updateFields.pin) updateFields.pin = await hashPassword(updateFields.pin.toString());
 
     const user = await User.findOneAndUpdate(
       query,

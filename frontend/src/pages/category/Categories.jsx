@@ -1,0 +1,197 @@
+import React, { useState, useMemo } from "react";
+import { Plus, Search, Tag, MoreHorizontal, Edit, Trash2, CheckCircle2, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import EmptyState from "@/components/EmptyState";
+import { toast } from "sonner";
+import { useGetAllCategories, useDeleteCategory } from "@/features/category.api";
+import CategoryModal from "./CategoryModal";
+
+const Categories = () => {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
+
+  // Fetch categories with filters
+  const { data: categoriesData, isLoading } = useGetAllCategories(
+    { search: searchTerm }
+  );
+
+  const deleteMutation = useDeleteCategory();
+
+  const categories = useMemo(() => {
+    return categoriesData?.data || [];
+  }, [categoriesData]);
+
+  // Filter categories client-side for status filter
+  const filteredCategories = useMemo(() => {
+    if (statusFilter === "all") return categories;
+    const isActive = statusFilter === "ACTIVE";
+    return categories.filter(cat => cat.isActive === isActive);
+  }, [categories, statusFilter]);
+
+  const handleDelete = async (id) => {
+    if (window.confirm("Are you sure you want to delete this category?")) {
+      try {
+        await deleteMutation.mutateAsync(id);
+        toast.success("Category deleted successfully.");
+      } catch (err) {
+        toast.error("Delete Failed", {
+          description: err.response?.data?.message || "Could not delete category.",
+        });
+      }
+    }
+  };
+
+  const handleEdit = (category) => {
+    setEditingCategory(category);
+    setIsModalOpen(true);
+  };
+
+  const handleAdd = () => {
+    setEditingCategory(null);
+    setIsModalOpen(true);
+  };
+
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setEditingCategory(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="page-title text-3xl font-bold tracking-tight">Categories</h1>
+          <p className="text-muted-foreground mt-1">Manage product categories and organization.</p>
+        </div>
+        <Button
+          className="flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-all"
+          onClick={handleAdd}
+        >
+          <Plus className="h-4 w-4" />
+          Add Category
+        </Button>
+      </div>
+
+      <Card className="p-4 border-none shadow-md bg-white/50 backdrop-blur-sm">
+        <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+          <div className="relative flex-1 max-w-sm w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search categories..."
+              className="pl-9 h-11 bg-background border-muted shadow-sm focus:ring-2 focus:ring-primary/20 transition-all"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full md:w-45 h-11">
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="ACTIVE">Active</SelectItem>
+              <SelectItem value="INACTIVE">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </Card>
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 animate-pulse bg-muted rounded-2xl" />
+          ))}
+        </div>
+      ) : filteredCategories.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredCategories.map((category) => (
+            <Card key={category._id} className="p-5 flex items-center justify-between hover:border-primary/30 transition-all shadow-sm hover:shadow-md border-muted group rounded-2xl bg-card">
+              <div className="flex items-center gap-4">
+                <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
+                  <Tag className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg leading-none">{category.name}</h3>
+                  {category.category_code && (
+                    <p className="text-xs text-muted-foreground mt-1">{category.category_code}</p>
+                  )}
+                  <div className="flex items-center gap-2 mt-2">
+                    {category.isActive ? (
+                      <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> Active
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
+                        <XCircle className="h-2.5 w-2.5" /> Inactive
+                      </span>
+                    )}
+                    {category.category_type && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                        {category.category_type}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-muted transition-colors">
+                    <MoreHorizontal className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40 p-1">
+                  <DropdownMenuItem
+                    className="flex items-center gap-2 py-2 rounded-lg cursor-pointer"
+                    onClick={() => handleEdit(category)}
+                  >
+                    <Edit className="h-4 w-4" /> Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="flex items-center gap-2 py-2 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                    onClick={() => handleDelete(category._id)}
+                  >
+                    <Trash2 className="h-4 w-4" /> Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Tag}
+          title="No categories found"
+          description="Try adjusting your search or add a new category to get started."
+          actionText="Add Category"
+          onAction={handleAdd}
+        />
+      )}
+
+      {/* Category Modal */}
+      <CategoryModal
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+        categoryData={editingCategory}
+      />
+    </div>
+  );
+};
+
+export default Categories;

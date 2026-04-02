@@ -229,8 +229,31 @@ layer(base);
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-primary;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading text-foreground;
   }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print, .receipt-print * {
+    visibility: visible;
+  }
+  .receipt-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 280px;
+    margin: 0;
+    padding: 10px;
+    border: none;
+  }
+  .no-print {
+    display: none !important;
+  }
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }

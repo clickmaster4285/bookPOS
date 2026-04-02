@@ -6,9 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const { createProductSchema, updateProductSchema } = require('../validation/product.validation');
 const { transformEmptyStringsToNull, cleanupUploadedFiles, createInitialVariantHistory, checkVariantUniqueness } = require('../utils/product.utils');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
 const Fuse = require('fuse.js');
 
 const MAX_VARIANT_IMAGE_TOTAL_SIZE = 25 * 1024 * 1024; // 25MB file size limit per variant
+
+// Required fields for product creation/update
+const REQUIRED_FIELDS = ['productName', 'category', 'brand', 'variants'];
 
 const generateUniqueSku = (productName, attributes) => {
     const sanitize = (str) => str ? str.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 4) : '';
@@ -104,7 +108,7 @@ const processAndMoveVariantImages = (files, variants, productName) => {
                 const newFilename = `${sanitizedProductName}-variant-${variantIdx}-img-${Date.now()}${path.extname(file.originalname)}`;
                 const newPath = path.join(uploadDir, newFilename);
                 fs.renameSync(file.path, newPath);
-                newImagesForVariant.push(`/uploads/products/${newFilename}`);
+                newImagesForVariant.push(`uploads/products/${newFilename}`);
             });
         }
         const updatedVariant = { ...variant, images: [...existingImages, ...newImagesForVariant] };
@@ -123,12 +127,15 @@ const createProduct = async (req, res, next) => {
         }
         parsedProductData = transformEmptyStringsToNull(parsedProductData);
 
+        // Check required fields first
+        const missingFieldsError = checkRequiredFields(parsedProductData, REQUIRED_FIELDS);
+        if (missingFieldsError) {
+            return res.status(400).json(missingFieldsError);
+        }
+
         const { error, value } = createProductSchema.validate(parsedProductData, { abortEarly: false });
         if (error) {
-            return res.status(400).json({
-                message: 'Validation failed',
-                details: error.details.map(detail => detail.message)
-            });
+            return res.status(400).json(formatJoiError(error));
         }
 
         let {
@@ -179,6 +186,12 @@ const getAllProducts = async (req, res, next) => {
             isDeleted: false,
         };
 
+        if (req.query.isActive === 'true') {
+            matchStage.isActive = true;
+        } else if (req.query.isActive === 'false') {
+            matchStage.isActive = false;
+        }
+
         // Safety check for category and brand IDs
         if (category && category !== 'undefined' && mongoose.Types.ObjectId.isValid(category)) {
             matchStage.category = new mongoose.Types.ObjectId(category);
@@ -202,21 +215,6 @@ const getAllProducts = async (req, res, next) => {
         const buildPipeline = (isCount = false) => {
             const pipeline = [
                 { $match: matchStage },
-                // Conditional locking for non-admin users if is provided by middleware
-                {
-                    $group: {
-                        _id: '$_id',
-                        productName: { $first: '$productName' },
-                        description: { $first: '$description' },
-                        category: { $first: '$category' },
-                        brand: { $first: '$brand' },
-                        // Recalculate totalStock based on available variants in the if filtered
-                        totalStock: { $sum: '$variants.stock' }, 
-                        isActive: { $first: '$isActive' },
-                        createdAt: { $first: '$createdAt' },
-                        variants: { $push: '$variants' }
-                    }
-                }
             ];
 
             if (!isCount) {
@@ -249,13 +247,14 @@ const getAllProducts = async (req, res, next) => {
 
         let products = await Product.aggregate(buildPipeline(false));
         // Recalculate total for pagination with the same pipeline
-        let total = (await Product.aggregate(buildPipeline(true))).length;
+        let totalResult = await Product.aggregate(buildPipeline(true));
+        let total = totalResult.length;
 
 
         // Tier 2: Fuzzy Search Fallback if no exact results found
         if (search && products.length === 0) {
             const allProductsInScope = await Product.aggregate([
-                { $match: { isDeleted: false } },
+                { $match: { isDeleted: false, isActive: matchStage.isActive !== undefined ? matchStage.isActive : { $exists: true } } },
                 {
                     $group: {
                         _id: '$_id',
@@ -289,7 +288,7 @@ const getAllProducts = async (req, res, next) => {
             total,
             totalPages: Math.ceil(total / limit),
             currentPage: page,
-            products
+            data: products
         });
     } catch (error) {
         next(error);
@@ -298,14 +297,35 @@ const getAllProducts = async (req, res, next) => {
 
 const getProductStats = async (req, res, next) => {
     try {
+        const { startDate, endDate } = req.query;
+        
+        // Build date filter
+        const dateFilter = {};
+        if (startDate || endDate) {
+            if (startDate) {
+                const start = new Date(startDate);
+                start.setHours(0, 0, 0, 0);
+                dateFilter.createdAt = { $gte: start };
+            }
+            if (endDate) {
+                const end = new Date(endDate);
+                end.setHours(23, 59, 59, 999);
+                dateFilter.createdAt = { ...dateFilter.createdAt, $lte: end };
+            }
+        }
 
-        const initialMatch = { isDeleted: false };
+        const matchStage = { 
+            isDeleted: false,
+            ...dateFilter
+        };
 
         const [totalProductsResult, categoryStats, brandStats] = await Promise.all([
             Product.aggregate([
+                { $match: matchStage },
                 { $count: 'total' }
             ]),
             Product.aggregate([
+                { $match: matchStage },
                 { $group: { _id: '$category', count: { $sum: 1 } } },
                 {
                     $lookup: {
@@ -473,11 +493,12 @@ const updateProduct = async (req, res, next) => {
             }
 
             // Stock History & Manual Adjustment
-            const { stockChangeAmount, stockChangeType, stockChangeReason } = variantData;
+            const { stockChangeAmount, stockChangeType, stockChangeReason, stockChangeDate } = variantData;
             if (typeof stockChangeAmount === 'number' && stockChangeType) {
                 const explicitChange = stockChangeAmount;
                 const explicitType = stockChangeType;
                 const explicitReason = stockChangeReason || 'Manual adjustment via form';
+                const explicitDate = stockChangeDate || new Date();
 
                 const newCalculatedStock = variantToUpdate.stock + explicitChange;
 
@@ -486,6 +507,7 @@ const updateProduct = async (req, res, next) => {
                     change: explicitChange,
                     type: explicitType,
                     reason: explicitReason,
+                    date: explicitDate,
                     performedBy: req.user._id,
                 });
                 variantToUpdate.stock = newCalculatedStock;

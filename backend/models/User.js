@@ -66,6 +66,14 @@ const userSchema = new mongoose.Schema(
       maxVoidAmount: { type: Number, default: 500 },
       requireManagerForPriceOverride: { type: Boolean, default: true }
     },
+    permissions: {
+      canAddItem: { type: Boolean, default: false },
+      canRemoveItem: { type: Boolean, default: false },
+      canApplyCoupon: { type: Boolean, default: false },
+      canEditPrice: { type: Boolean, default: false },
+      canAdjustStock: { type: Boolean, default: false },
+      canViewReports: { type: Boolean, default: false },
+    },
 
     // Employment Details
     employment: {

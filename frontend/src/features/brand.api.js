@@ -2,7 +2,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
 const brandAPI = {
-  getAllBrands: () => api.get('/brands'),
+  getAllBrands: (params = {}) => {
+    // Filter out undefined/null values
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    return api.get(`/brands${queryString ? `?${queryString}` : ''}`);
+  },
   getBrandById: (id) => api.get(`/brands/${id}`),
   createBrand: (brandData) => {
     // If brandData is FormData, let axios set the correct Content-Type with boundary
@@ -24,11 +31,11 @@ const brandKeys = {
 };
 
 
-export const useGetAllBrands = (options) => {
+export const useGetAllBrands = (params = {}, options = {}) => {
   return useQuery({
-    queryKey: brandKeys.lists(),
+    queryKey: [...brandKeys.lists(), params],
     queryFn: async () => {
-      const response = await brandAPI.getAllBrands();
+      const response = await brandAPI.getAllBrands(params);
       return response.data;
     },
     staleTime: 60 * 1000,

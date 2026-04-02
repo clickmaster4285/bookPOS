@@ -6,4 +6,3 @@ export const ROLES = [
   { value: 'cashier', label: 'Cashier' },
   { value: 'general_staff', label: 'General Staff (Non-Login)' },
 ];
-

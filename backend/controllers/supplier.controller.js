@@ -2,19 +2,19 @@ const Supplier = require('../models/supplier.model');
 const Counter = require('../models/counter.model');
 const mongoose = require('mongoose');
 const { createSupplierSchema, updateSupplierSchema } = require('../validation/supplier.validation');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for supplier creation/update
+const REQUIRED_FIELDS = ['name'];
 
 // Helper to generate supplier code: SUP-[BASE36_SERIAL]
 const generateSupplierCode = async () => {
     const counter = await Counter.findOneAndUpdate(
         { id: 'supplier_code' },
-        [
-            {
-                $set: {
-                    seq: { $add: [{ $ifNull: ["$seq", 0] }, 1] },
-                    lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '')
-                }
-            }
-        ],
+        {
+            $inc: { seq: 1 },
+            $set: { lastDate: new Date().toISOString().slice(0, 10).replace(/-/g, '') }
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
@@ -25,25 +25,24 @@ const generateSupplierCode = async () => {
 // Create a new supplier
 exports.createSupplier = async (req, res, next) => {
   try {
-    const { error, value } = createSupplierSchema.validate(req.body, { abortEarly: false });
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
     }
 
-    const existingSupplier = await Supplier.findOne({ 
-      name: value.name, 
-      isDeleted: false 
+    const { error, value } = createSupplierSchema.validate(req.body, { abortEarly: false });
+    if (error) {
+      return res.status(400).json(formatJoiError(error));
+    }
+
+    const existingSupplier = await Supplier.findOne({
+      name: value.name,
+      isDeleted: false
     });
-    
+
     if (existingSupplier) {
-      return res.status(409).json({ 
-        success: false,
-        message: 'Supplier with this name already exists.' 
-      });
+      return res.status(409).json(formatDuplicateError(['name']));
     }
 
     // Force generation if empty or missing
@@ -77,20 +76,19 @@ exports.getAllSuppliers = async (req, res, next) => {
       query.status = status;
     }
 
-    let suppliers = await Supplier.find(query)
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { supplier_code: { $regex: search, $options: 'i' } },
+        { contactPerson: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+        { phone: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const suppliers = await Supplier.find(query)
       .populate('createdBy', 'firstName lastName')
       .sort({ name: 1 });
-
-    if (search) {
-      const searchRegex = new RegExp(search, 'i');
-      suppliers = suppliers.filter(s => 
-        searchRegex.test(s.name) || 
-        searchRegex.test(s.supplier_code) || 
-        searchRegex.test(s.contactPerson) ||
-        searchRegex.test(s.email) ||
-        searchRegex.test(s.address?.city)
-      );
-    }
 
     res.status(200).json({
       success: true,
@@ -107,9 +105,9 @@ exports.getSupplierById = async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        message: 'Invalid supplier ID format.' 
+        message: 'Invalid supplier ID format.'
       });
     }
 
@@ -118,12 +116,12 @@ exports.getSupplierById = async (req, res, next) => {
       .populate('updatedBy', 'firstName lastName');
 
     if (!supplier) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Supplier not found.' 
+        message: 'Supplier not found.'
       });
     }
-    
+
     res.status(200).json({
       success: true,
       data: supplier
@@ -138,40 +136,39 @@ exports.updateSupplier = async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        message: 'Invalid supplier ID format.' 
+        message: 'Invalid supplier ID format.'
       });
+    }
+
+    // Check required fields
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
     }
 
     const { error, value } = updateSupplierSchema.validate(req.body, { abortEarly: false });
     if (error) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+      return res.status(400).json(formatJoiError(error));
     }
 
     if (value.name) {
-      const existingSupplier = await Supplier.findOne({ 
-        name: value.name, 
-        _id: { $ne: id }, 
-        isDeleted: false 
+      const existingSupplier = await Supplier.findOne({
+        name: value.name,
+        _id: { $ne: id },
+        isDeleted: false
       });
       if (existingSupplier) {
-        return res.status(409).json({ 
-          success: false,
-          message: 'Supplier with this name already exists.' 
-        });
+        return res.status(409).json(formatDuplicateError(['name']));
       }
     }
 
     const existingDoc = await Supplier.findOne({ _id: id, isDeleted: false });
     if (!existingDoc) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Supplier not found.' 
+        message: 'Supplier not found.'
       });
     }
 
@@ -206,15 +203,15 @@ exports.deleteSupplier = async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        message: 'Invalid supplier ID format.' 
+        message: 'Invalid supplier ID format.'
       });
     }
 
     const supplier = await Supplier.findOneAndUpdate(
       { _id: id, isDeleted: false },
-      { 
+      {
         isDeleted: true,
         deletedAt: Date.now(),
         deletedBy: req.user.id
@@ -223,15 +220,15 @@ exports.deleteSupplier = async (req, res, next) => {
     );
 
     if (!supplier) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Supplier not found or already deleted.' 
+        message: 'Supplier not found or already deleted.'
       });
     }
-    
-    res.status(200).json({ 
+
+    res.status(200).json({
       success: true,
-      message: 'Supplier deleted successfully.' 
+      message: 'Supplier deleted successfully.'
     });
   } catch (error) {
     next(error);

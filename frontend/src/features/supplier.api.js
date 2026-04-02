@@ -2,7 +2,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
 const supplierAPI = {
-  getAllSuppliers: () => api.get('/suppliers'),
+  getAllSuppliers: (params = {}) => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    return api.get(`/suppliers${queryString ? `?${queryString}` : ''}`);
+  },
   getSupplierById: (id) => api.get(`/suppliers/${id}`),
   createSupplier: (supplierData) => api.post('/suppliers', supplierData),
   updateSupplier: (id, supplierData) => api.put(`/suppliers/${id}`, supplierData),
@@ -17,11 +23,11 @@ const supplierKeys = {
 };
 
 
-export const useGetAllSuppliers = (options) => {
+export const useGetAllSuppliers = (params = {}, options = {}) => {
   return useQuery({
-    queryKey: supplierKeys.lists(),
+    queryKey: [...supplierKeys.lists(), params],
     queryFn: async () => {
-      const response = await supplierAPI.getAllSuppliers();
+      const response = await supplierAPI.getAllSuppliers(params);
       return response.data;
     },
     staleTime: 60 * 1000,

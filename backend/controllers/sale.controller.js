@@ -2,30 +2,32 @@ const Sale = require('../models/sale.model');
 const Product = require('../models/product.model');
 const Counter = require('../models/counter.model');
 const DiscountPromotion = require('../models/discount.model');
+const mongoose = require('mongoose');
+const { checkRequiredFields, formatJoiError } = require('../utils/errorFormatter');
+
+// Required fields for creating a sale
+const REQUIRED_FIELDS = ['items', 'paymentMethod'];
 
 // Helper to generate bill number: SALE-YYYYMMDD-[BASE36_SERIAL]
 const generateBillNumber = async () => {
     const today = new Date();
-    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, ''); 
-    
-    const counter = await Counter.findOneAndUpdate(
-        { id: 'sale_bill' },
-        [
-            {
-                $set: {
-                    seq: {
-                        $cond: {
-                            if: { $eq: ["$lastDate", dateStr] },
-                            then: { $add: ["$seq", 1] },
-                            else: 1 
-                        }
-                    },
-                    lastDate: dateStr
-                }
-            }
-        ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
+
+    // 1. Try to increment if date matches
+    let counter = await Counter.findOneAndUpdate(
+        { id: 'sale_bill', lastDate: dateStr },
+        { $inc: { seq: 1 } },
+        { new: true }
     );
+
+    // 2. If no match (new day or first ever), reset/upsert
+    if (!counter) {
+        counter = await Counter.findOneAndUpdate(
+            { id: 'sale_bill' },
+            { $set: { seq: 1, lastDate: dateStr } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+    }
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
     return `SALE-${dateStr}-${serial}`;
@@ -34,13 +36,20 @@ const generateBillNumber = async () => {
 // Create a new sale
 exports.createSale = async (req, res) => {
     try {
-        const { 
-            items, 
-            globalDiscountPercent = 0, 
-            paymentMethod, 
+        // Check required fields
+        const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+        if (missingFieldsError) {
+            return res.status(400).json(missingFieldsError);
+        }
+
+        const {
+            items,
+            globalDiscountPercent = 0,
+            paymentMethod,
             customer, // New: customer ID
-            customerName, 
-            customerPhone 
+            customerName,
+            customerPhone,
+            amountReceived = 0
         } = req.body;
         const cashierId = req.user._id;
         const maxAllowedDiscount = req.user.transactionLimits?.maxDiscountPercent || 0;
@@ -68,12 +77,18 @@ exports.createSale = async (req, res) => {
             $or: [{ isGlobal: true }]
         });
 
+        // 1. Process Items & Deduct Stock
         for (const item of items) {
             const product = await Product.findById(item.product);
             if (!product) throw new Error(`Product ${item.product} not found.`);
 
             const variant = product.variants.id(item.variantId);
             if (!variant) throw new Error(`Variant ${item.variantId} not found for product ${product.productName}.`);
+
+            // Check Stock
+            if (variant.stock < item.quantity) {
+                throw new Error(`Insufficient stock for ${product.productName}. Available: ${variant.stock}`);
+            }
 
             // Get original price
             const originalUnitPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
@@ -121,14 +136,29 @@ exports.createSale = async (req, res) => {
                 taxAmount: itemTaxAmount,
                 subtotal: itemSubtotal
             });
+
+            // Update Inventory
+            variant.stock -= item.quantity;
+            variant.stockHistory.push({
+                change: -item.quantity,
+                type: 'SALE',
+                reason: `Sold via POS`,
+                date: now,
+                performedBy: cashierId
+            });
+            await product.save();
         }
 
         const totalAmount = totalSubtotal + totalTax;
         const globalDiscountAmount = (totalSubtotal * globalDiscountPercent) / 100;
         const finalAmount = totalAmount - globalDiscountAmount;
-        
+
+        // Calculate change amount for cash payments
+        const changeAmount = paymentMethod === 'CASH' ? Math.max(0, amountReceived - finalAmount) : 0;
+
         const billNumber = await generateBillNumber();
 
+        // 2. Create the Sale record
         const sale = new Sale({
             billNumber,
             items: processedItems,
@@ -140,12 +170,25 @@ exports.createSale = async (req, res) => {
             finalAmount,
             paymentMethod,
             cashier: cashierId,
-            customer, // Save customer ID
+            customer,
             customerName,
-            customerPhone
+            customerPhone,
+            amountReceived: paymentMethod === 'CASH' ? amountReceived : finalAmount,
+            changeAmount
         });
 
         await sale.save();
+
+        // 3. Update stock history reasons with the real bill number
+        for (const item of processedItems) {
+            const product = await Product.findById(item.product);
+            const variant = product.variants.id(item.variantId);
+            const historyEntry = variant.stockHistory[variant.stockHistory.length - 1];
+            if (historyEntry && historyEntry.type === 'SALE') {
+                historyEntry.reason = `Sale ${billNumber}`;
+                await product.save();
+            }
+        }
 
         // Populate customer before returning
         const populatedSale = await Sale.findById(sale._id)
@@ -252,6 +295,71 @@ exports.getSaleDetail = async (req, res) => {
         
         res.status(200).json({ success: true, data: sale });
     } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Cancel a sale (void/refund)
+exports.cancelSale = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const sale = await Sale.findById(req.params.id).session(session);
+
+        if (!sale) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ success: false, message: 'Sale not found' });
+        }
+
+        if (sale.status === 'CANCELLED') {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: 'Sale is already cancelled' });
+        }
+
+        if (sale.status === 'REFUNDED') {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(400).json({ success: false, message: 'Sale has already been refunded' });
+        }
+
+        // Restore stock for each item
+        for (const item of sale.items) {
+            const product = await Product.findById(item.product).session(session);
+            if (!product) {
+                console.error(`Product ${item.product} not found during sale cancellation`);
+                continue;
+            }
+            const variant = product.variants.id(item.variantId);
+            if (!variant) {
+                console.error(`Variant ${item.variantId} not found on product ${product._id}`);
+                continue;
+            }
+            variant.stock += item.quantity;
+            await product.save({ session });
+        }
+
+        // Update sale status
+        sale.status = 'CANCELLED';
+        sale.cancelledAt = new Date();
+        sale.cancelledBy = req.user._id;
+        await sale.save({ session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        // Return populated sale data for consistency
+        const populatedSale = await Sale.findById(sale._id)
+            .populate('cashier', 'firstName lastName')
+            .populate('customer', 'firstName lastName phonePrimary customerGroup email')
+            .populate('items.product', 'productName category brand');
+
+        res.status(200).json({ success: true, data: populatedSale });
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
         res.status(500).json({ success: false, message: error.message });
     }
 };

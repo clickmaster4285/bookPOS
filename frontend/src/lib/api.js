@@ -1,7 +1,7 @@
 // lib/api.js
 import axios from 'axios';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL;
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -40,12 +40,8 @@ api.interceptors.response.use(
       }
     }
 
-    // Return a consistent error format
-    return Promise.reject({
-      message: error.response?.data?.message || 'An error occurred',
-      status: error.response?.status,
-      data: error.response?.data,
-    });
+    // Return the original error with response intact for proper handling
+    return Promise.reject(error);
   }
 );
 

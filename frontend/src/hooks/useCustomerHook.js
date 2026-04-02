@@ -1,15 +1,16 @@
 // frontend/hooks/useCustomerHook.js
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { usePermissions } from './usePermissions';
+import { useAuth } from './useAuth';
 import {
   useCreateCustomer,
   useUpdateCustomer,
   useDeleteCustomer,
 } from '@/features/customer.api';
+import { parseError } from '@/utils/errorHandler';
 
 export const useCustomerHook = (initialCustomerData = null) => {
-  const { customerManagement } = usePermissions();
+  const { user } = useAuth();
   const isEditMode = !!initialCustomerData?._id;
 
   const createCustomerMutation = useCreateCustomer();
@@ -82,11 +83,9 @@ export const useCustomerHook = (initialCustomerData = null) => {
   }, []);
 
   const handleSave = useCallback(async (onSuccessCallback) => {
-    const hasPermission = isEditMode ? customerManagement.database.update : customerManagement.database.create;
-    
-    if (!hasPermission) {
-      toast.error('Permission Denied', {
-        description: `You do not have permission to ${isEditMode ? 'update' : 'create'} customers.`,
+    if (!user) {
+      toast.error('Authentication Error', {
+        description: `You must be logged in to ${isEditMode ? 'update' : 'create'} customers.`,
       });
       return;
     }
@@ -102,29 +101,55 @@ export const useCustomerHook = (initialCustomerData = null) => {
         response = await createCustomerMutation.mutateAsync(formData);
         toast.success('Customer created successfully.', { id: toastId });
       }
-      
-      if (onSuccessCallback) onSuccessCallback(response.data);
-      return response.data;
+
+      const savedCustomer = response.data.data || response.data;
+      if (onSuccessCallback) onSuccessCallback(savedCustomer);
+      return savedCustomer;
     } catch (err) {
+      // Conflict: Customer with phone/email already exists
       if (err.response?.status === 409 && !isEditMode) {
         toast.dismiss(toastId);
+        const existingData = err.response.data.data;
+        if (onSuccessCallback) onSuccessCallback(existingData);
         return { 
           conflict: true, 
           message: err.response.data.message, 
-          existingCustomer: err.response.data.data 
+          existingCustomer: existingData 
         };
       }
+
+      // Parse and display verbose error from backend
+      const parsedError = parseError(err);
+      toast.dismiss(toastId);
       
-      toast.error('Operation Failed', {
-        id: toastId,
-        description: err.response?.data?.message || err.message || 'An unexpected error occurred.',
-      });
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
+      
       throw err;
     }
-  }, [isEditMode, formData, initialCustomerData, createCustomerMutation, updateCustomerMutation, customerManagement.database]);
+  }, [isEditMode, formData, initialCustomerData, createCustomerMutation, updateCustomerMutation, user]);
 
   return {
     formData,
+    setFormData,
     updateFormField,
     handleSave,
     createCustomerMutation,

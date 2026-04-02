@@ -2,6 +2,10 @@ const Customer = require('../models/customer.model');
 const Counter = require('../models/counter.model');
 const mongoose = require('mongoose');
 const { createCustomerSchema, updateCustomerSchema } = require('../validation/customer.validation');
+const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
+
+// Required fields for customer creation/update
+const REQUIRED_FIELDS = ['firstName', 'phonePrimary'];
 
 // Helper to generate customer code: CST-[BASE36_SERIAL]
 const generateCustomerCode = async () => {
@@ -14,7 +18,7 @@ const generateCustomerCode = async () => {
                 }
             }
         ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, new: true, setDefaultsOnInsert: true, updatePipeline: true }
     );
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(4, '0');
@@ -32,7 +36,7 @@ const generateLoyaltyCardNumber = async () => {
                 }
             }
         ],
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, new: true, setDefaultsOnInsert: true, updatePipeline: true }
     );
 
     const serial = counter.seq.toString(36).toUpperCase().padStart(6, '0');
@@ -42,13 +46,15 @@ const generateLoyaltyCardNumber = async () => {
 // Create a new customer
 exports.createCustomer = async (req, res, next) => {
   try {
+    // Check required fields first
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
+    }
+
     const { error, value } = createCustomerSchema.validate(req.body, { abortEarly: false });
     if (error) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+      return res.status(400).json(formatJoiError(error));
     }
 
     // Manual Duplicate Check
@@ -60,11 +66,11 @@ exports.createCustomer = async (req, res, next) => {
     });
 
     if (existing) {
-      return res.status(409).json({
-        success: false,
-        message: 'A customer with this phone number or email already exists.',
-        data: existing
-      });
+      const duplicateFields = [];
+      if (existing.phonePrimary === value.phonePrimary) duplicateFields.push('phonePrimary');
+      if (existing.email && value.email && existing.email === value.email) duplicateFields.push('email');
+      
+      return res.status(409).json(formatDuplicateError(duplicateFields));
     }
 
     // Auto-generate IDs
@@ -137,7 +143,7 @@ exports.getAllCustomers = async (req, res, next) => {
 exports.getCustomerById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    
+
     // Check if it's a valid ObjectId or a customerId/loyaltyNumber
     let customer;
     if (mongoose.Types.ObjectId.isValid(id)) {
@@ -153,12 +159,12 @@ exports.getCustomerById = async (req, res, next) => {
     }
 
     if (!customer) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Customer not found.' 
+        message: 'Customer not found.'
       });
     }
-    
+
     res.status(200).json({
       success: true,
       data: customer
@@ -172,14 +178,17 @@ exports.getCustomerById = async (req, res, next) => {
 exports.updateCustomer = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { error, value } = updateCustomerSchema.validate(req.body, { abortEarly: false });
     
+    // Check required fields
+    const missingFieldsError = checkRequiredFields(req.body, REQUIRED_FIELDS);
+    if (missingFieldsError) {
+      return res.status(400).json(missingFieldsError);
+    }
+
+    const { error, value } = updateCustomerSchema.validate(req.body, { abortEarly: false });
+
     if (error) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        details: error.details.map(detail => detail.message)
-      });
+      return res.status(400).json(formatJoiError(error));
     }
 
     // Check unique constraints if email or phone is being updated
@@ -193,12 +202,13 @@ exports.updateCustomer = async (req, res, next) => {
           ]}
         ]
       });
-      
+
       if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: 'Email or phone number is already in use by another customer.'
-        });
+        const duplicateFields = [];
+        if (existing.phonePrimary === value.phonePrimary) duplicateFields.push('phonePrimary');
+        if (existing.email && value.email && existing.email === value.email) duplicateFields.push('email');
+        
+        return res.status(409).json(formatDuplicateError(duplicateFields));
       }
     }
 
@@ -209,9 +219,9 @@ exports.updateCustomer = async (req, res, next) => {
     );
 
     if (!customer) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Customer not found.' 
+        message: 'Customer not found.'
       });
     }
 
@@ -236,15 +246,15 @@ exports.deleteCustomer = async (req, res, next) => {
     );
 
     if (!customer) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: 'Customer not found.' 
+        message: 'Customer not found.'
       });
     }
-    
-    res.status(200).json({ 
+
+    res.status(200).json({
       success: true,
-      message: 'Customer deactivated successfully.' 
+      message: 'Customer deactivated successfully.'
     });
   } catch (error) {
     next(error);

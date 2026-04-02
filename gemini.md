@@ -1,170 +1,267 @@
 # Project Overview: BookStore POS
 
-A comprehensive Point of Sale (POS) system designed for bookstores and stationery shops. The system manages inventory, sales, customers, suppliers, discounts, and employee roles with detailed activity logging.
+A comprehensive, full-stack Point of Sale (POS) system designed for bookstores and stationery shops. The system manages complex inventory, sales, customers, suppliers, discounts, and employee roles with detailed activity logging.
 
 ## Tech Stack
-- **Frontend**: React 18 (TypeScript)
+
+### Backend (Node.js & Express)
+- **Runtime**: Node.js
+- **Framework**: Express.js (v5)
+- **Database**: MongoDB with Mongoose ODM (v9)
+- **Authentication**: JWT (JSON Web Tokens) with Role-Based Access Control (RBAC)
+- **Security**: Helmet, Express Rate Limit, CORS
+- **Validation**: Joi / Custom validation middleware
+
+### Frontend (React & Vite)
+- **Framework**: React 19 (JavaScript/JSX)
 - **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **UI Components**: shadcn/ui (based on Radix UI)
-- **Icons**: Lucide React
-- **Data Persistence**: `localStorage` (simulated backend via `src/lib/storage.ts`)
-- **State Management**: React Hooks (useState, useEffect, useContext) and TanStack Query
-- **Routing**: React Router DOM v6
-- **Forms**: React Hook Form with Zod validation
+- **Styling**: Tailwind CSS (v4.X)
+- **UI Components**: shadcn/ui (Radix UI primitives)
+- **State Management**: React Hooks & TanStack Query (v5)
+- **Routing**: React Router DOM (v7)
 
-## Directory Structure
-```text
-C:\Users\PC-24\Desktop\bookPOS\
-├── src/
-│   ├── components/       # Reusable UI components (Layout, Sidebar, Modals, etc.)
-│   │   ├── ui/           # shadcn/ui primitive components
-│   │   └── modals/       # Feature-specific modals (Discount, Supplier, Variant, etc.)
-│   ├── hooks/            # Custom React hooks (use-toast, use-mobile)
-│   ├── lib/              # Core business logic and utilities
-│   │   ├── activityLog.ts # Activity tracking engine
-│   │   ├── billing.ts    # Calculation engine for sales and taxes
-│   │   ├── seedData.ts   # Data models, interfaces, and initial state
-│   │   ├── storage.ts    # LocalStorage wrapper for CRUD operations
-│   │   └── utils.ts      # Tailwind class merger and formatting helpers
-│   ├── pages/            # Application views
-│   │   ├── Landing.tsx   # Public-facing landing page with hero slider
-│   │   ├── Login.tsx     # Animated login screen with mock credentials
-│   │   ├── Index.tsx     # Dashboard home
-│   │   ├── POS.tsx       # Point of Sale interface
-│   │   └── ...           # Other management pages
-│   ├── App.tsx           # Root component and route definitions
-│   └── main.tsx          # Application entry point
-├── public/               # Static assets
-├── tailwind.config.ts    # Tailwind CSS configuration
-└── tsconfig.json         # TypeScript configuration
+---
+
+## 📊 Current Implementation Status (April 2026)
+
+### ✅ Fully Implemented Modules (Backend + Frontend + API Integration)
+
+| Module | Backend API | Frontend UI | API Integration | Notes |
+|--------|-------------|-------------|-----------------|-------|
+| **Auth** | ✅ | ✅ | ✅ | JWT login, protected routes, role-based access |
+| **Categories** | ✅ | ✅ | ✅ | Full CRUD, auto-generated codes, soft delete |
+| **Brands** | ✅ | ✅ | ✅ | Full CRUD with image upload (Multer) |
+| **Products** | ✅ | ✅ | ✅ | Full CRUD with variants, multi-image, fuzzy search |
+| **Customers** | ✅ | ✅ | ✅ | Full CRUD, loyalty points, customer groups |
+| **Suppliers** | ✅ | ✅ | ✅ | Full CRUD, auto-generated codes |
+| **Employees/Users** | ✅ | ✅ | ✅ | Full CRUD with RBAC, permissions, employment details |
+| **Sales/POS** | ✅ | ✅ | ✅ | Create sales, history, cancel, stock deduction |
+| **Sale Returns** | ✅ | ✅ | ✅ | Process returns/exchanges, stock reversal |
+| **Discounts** | ✅ | ✅ | ✅ | Multiple types (BOGO, coupon, mix & match), auto-apply |
+| **Bundles** | ✅ | ✅ | ✅ | Full CRUD with bundle items |
+| **Settings** | ✅ | ✅ | ✅ | Company info, receipt config, profile updates |
+
+### ⚠️ Partially Implemented Modules
+
+| Module | Backend | Frontend | Status | What's Missing |
+|--------|---------|----------|--------|----------------|
+| **Dashboard** | ✅ Complete | ✅ Complete | Real API integrated | None - Fully implemented |
+
+### ❌ Frontend Only (Backend Missing)
+
+| Module | Backend | Frontend | Status | What's Needed |
+|--------|---------|----------|--------|---------------|
+| **Reports** | ❌ Missing | ✅ | Mock data | `/api/reports/sales-summary`, `/api/reports/top-products` endpoints |
+| **Activity Logs** | ❌ Missing | ✅ | Mock data | Model, controller, routes, middleware logging |
+
+---
+
+## 🏗️ Architecture Patterns
+
+### Backend Structure (All Modules)
+```
+models/       → Mongoose schemas with soft delete support
+controllers/  → Business logic with errorHandler middleware
+routes/       → Express routers
+validation/   → Joi schemas for request validation
+utils/        → Helpers (Counter model, error handlers)
 ```
 
-## Data Models (src/lib/seedData.ts)
+**Key Patterns:**
+- Auto-generated codes using Counter model (e.g., `CAT-XXX`, `BRD-XXX`, `SALE-YYYYMMDD-XXXX`)
+- Soft delete (`isDeleted` flag) on all resources
+- Consistent error handling with `errorHandler.js` middleware
+- Multer middleware for file uploads → `uploads/` directory
 
-### Product
-```typescript
-interface Product {
-  id: number;
-  name: string;
-  category: string;
-  stock: number;
-  minLevel: number;
-  maxLevel?: number;
-  reorderPoint?: number;
-  buyPrice: number;
-  sellPrice: number;
-  supplier: string;
-  status: string; // Active, Low Stock, Out of Stock
-  image: string | null;
-  barcode?: string;
-  description?: string;
-  tax?: number;
-  taxIncluded?: boolean;
-  author?: string;
-  publisher?: string;
-  isbn?: string;
-  edition?: string;
-  genre?: string;
-  language?: string;
-  variants?: Variant[];
-  priceHistory?: PriceHistoryEntry[];
-  defaultDiscountId?: number;
-}
+### Frontend Structure
+```
+src/pages/        → Module components (Categories.jsx, Products.jsx, etc.)
+src/features/     → API integration layers (*.api.js with axios)
+src/hooks/        → Custom TanStack Query hooks (useGetAllX, useCreateX)
+src/routes/       → Centralized routing with ProtectedRoute wrapper
+src/lib/utils.js  → Helper functions (getImageUrl, etc.)
 ```
 
-### Sale
-```typescript
-interface Sale {
-  id: string; // S-001 format
-  date: string;
-  customer: string;
-  customerPhone?: string;
-  items: SaleItem[];
-  itemCount: number;
-  subtotal: number;
-  tax: number;
-  discount: number;
-  couponCode?: string;
-  total: number;
-  payment: string; // Cash, Card, Other
-  status: string; // Completed, Returned
-}
+**Key Patterns:**
+- TanStack Query (React Query) for all API calls with query keys
+- Optimistic UI for simple deletions
+- Debouncing (500ms) on search inputs
+- Toast notifications with `sonner`
+- `getImageUrl()` helper for image paths
+
+### Security
+- JWT authentication with HttpOnly cookies
+- Role-based access control (RBAC): `admin`, `manager`, `cashier`, `general_staff`
+- Protected routes with role requirements
+- Password hashing with bcrypt
+- Auto-redirect on 401/403
+
+---
+
+## 🖼️ Image Upload & Fetch System
+
+### Backend (Multer + Static Files)
+- Images uploaded via Multer middleware to `uploads/` directory
+- Backend serves static files at `/api/uploads` (configured in `server.js`)
+- Image paths stored in DB as: `uploads/brands/filename.ext`
+
+### Frontend (Image Display)
+Use the `getImageUrl(path)` helper from `@/lib/utils.js`:
+
+```javascript
+import { getImageUrl } from "@/lib/utils";
+
+// Usage in components
+<img src={getImageUrl(brand.logo)} alt={brand.name} />
 ```
 
-### Employee & Permissions
-```typescript
-interface EmployeePermissions {
-  maxDiscountPercent: number;
-  canAddItem: boolean;
-  canRemoveItem: boolean;
-  canApplyCoupon: boolean;
-  canEditPrice: boolean;
-  canAdjustStock: boolean;
-  canViewReports: boolean;
-}
+**How `getImageUrl` works:**
+- If path is already a full URL → returns as-is
+- If path is relative (e.g., `uploads/brands/image.jpg`) → prepends `VITE_BACKEND_URL`
+- Returns `null` if path is empty/falsy
 
-interface Employee {
-  id: number;
-  name: string;
-  email: string;
-  role: string; // admin, manager, cashier, stock-clerk
-  status: string;
-  permissions?: EmployeePermissions;
-}
+### Environment Variables
+```
+# Frontend (.env)
+VITE_BACKEND_URL=http://localhost:3000/api
 ```
 
-Other models include: `Supplier`, `Customer`, `ReturnRecord`, `PurchaseOrder`, `Bundle`, `Discount`, and `ActivityLog`.
+---
 
-## API Routes (Simulated)
-Data operations are handled via `src/lib/storage.ts` using `localStorage`.
-- `getFromStorage<T>(key: string)`: Retrieves all records for a key.
-- `saveToStorage<T>(key: string, data: T[])`: Overwrites all records for a key.
-- `addToStorage<T>(key: string, item: T)`: Appends a new record.
-- `updateInStorage<T>(key: string, id: any, updates: Partial<T>)`: Updates a record by ID.
-- `deleteFromStorage<T>(key: string, id: any)`: Removes a record by ID.
+## 🎯 Next Steps (Priority Order)
 
-## State Management
-- **Local State**: Used extensively within pages (e.g., `POS.tsx`) for cart management and UI toggles.
-- **Persistence**: Managed by the `storage.ts` library, ensuring data survives page reloads.
-- **React Query**: Used for data synchronization where complex fetching or caching might be needed (though primarily local-driven).
+### Priority 1: Activity Logs Backend (HIGH)
+**Goal:** Implement full backend support for activity logging.
 
-## Business Logic
+**Tasks:**
+1. Create `backend/models/activityLog.model.js`
+   - Fields: `user`, `action`, `module`, `details`, `timestamp`, `ipAddress`
+2. Create `backend/controllers/activityLog.controller.js`
+   - `GET /api/activity-logs` with pagination and filtering
+3. Create `backend/routes/activityLog.routes.js`
+4. Add logging middleware to track all POST/PUT/DELETE actions
+5. Update frontend `ActivityLogs.jsx` to use real API instead of localStorage
 
-### Billing Calculations (src/lib/billing.ts)
-- **Subtotal**: Sum of (item price × quantity).
-- **Product Discounts**: Calculated based on active discount rules (Product-specific, Category-based, or Price Range).
-- **Coupon Handling**: Applied to the subtotal after product and cart-level discounts.
-- **Tax Engine**: Supports both tax-exclusive (Price + Tax) and tax-inclusive (Price already contains Tax) calculations.
-- **Cart-level Discount**: Percentage or fixed amount applied to the entire bill.
+**Files to create:**
+- `backend/models/activityLog.model.js`
+- `backend/controllers/activityLog.controller.js`
+- `backend/routes/activityLog.routes.js`
 
-### Discount Engine
-Discounts can be:
-1. `percentage`: Percent off price.
-2. `fixed`: Flat amount off price.
-3. `buy_x_get_y`: (Implemented in schema, logic applied during cart processing).
-4. `product_specific`: Only applies to selected products.
-5. `category`: Applies to all products in a category.
-6. `price_range`: Applies based on min/max price limits.
+**Files to update:**
+- `backend/server.js` (add middleware)
+- `frontend/src/pages/ActivityLogs.jsx` (switch from mock to API)
+- `frontend/src/features/activityLog.api.js` (create if missing)
 
-### Inventory Adjustments
-- Automatically decreases stock on **Sale Completion**.
-- Automatically increases stock on **Return Processing**.
-- Status updates (`Active` -> `Low Stock` -> `Out of Stock`) based on `minLevel`.
+---
 
-## Activity Tracking (src/lib/activityLog.ts)
-- Logs all critical actions across modules: `billing`, `inventory`, `discount`, `product`, `employee`, `return`, `purchase`.
-- Captures `userName`, `action`, `details`, and `timestamp`.
-- Visible in the **Activity Logs** page for audit purposes.
+### Priority 2: Reports Backend (HIGH)
+**Goal:** Implement analytics and reporting API endpoints.
 
-## Permissions & Roles
-Defined in `src/lib/seedData.ts`:
-- **Admin**: Full access (100% discount, price editing, stock adjustments, reports).
-- **Manager**: High access (50% max discount, can view reports).
-- **Cashier**: Restricted (10% max discount, cannot edit prices or adjust stock).
-- **Stock-Clerk**: Restricted (No discounts, can only adjust stock).
+**Tasks:**
+1. Create `backend/controllers/report.controller.js`
+   - `GET /api/reports/sales-summary` (daily/weekly/monthly)
+   - `GET /api/reports/top-products` (by quantity, revenue)
+   - `GET /api/reports/category-performance`
+   - `GET /api/reports/revenue-trend` (with date range)
+2. Create `backend/routes/report.routes.js`
+3. Implement aggregation pipelines for analytics
+4. Update frontend `Reports.jsx` to use real API
 
-## Important Notes
-- **Data Persistence**: Since `localStorage` is used, data is local to the browser/device. Clearing browser data will reset the system.
-- **Concurrency**: The system is designed for single-terminal use. Multiple tabs/windows sharing the same `localStorage` may lead to race conditions if not handled carefully.
-- **Receipt Printing**: Generates a clean, monospace, printer-friendly receipt using a temporary window.
+**Files to create:**
+- `backend/controllers/report.controller.js`
+- `backend/routes/report.routes.js`
+
+**Files to update:**
+- `frontend/src/pages/Reports.jsx` (switch from mock to API)
+- `frontend/src/features/report.api.js` (create if missing)
+
+---
+
+### Priority 3: Dashboard Real Data Integration (MEDIUM)
+**Goal:** Replace localStorage mock data with real API calls.
+
+**Tasks:**
+1. Extend `backend/controllers/product.controller.js` or create `dashboard.controller.js`
+   - `GET /api/dashboard/stats` (revenue, sales count, units, profit)
+   - `GET /api/dashboard/revenue-trend`
+   - `GET /api/dashboard/top-products`
+2. Update frontend `Dashboard.jsx` to use TanStack Query hooks
+3. Remove localStorage dependency for dashboard data
+
+**Files to update:**
+- `backend/controllers/dashboard.controller.js` (create or extend existing)
+- `frontend/src/pages/Dashboard.jsx` (replace mock with hooks)
+- `frontend/src/features/dashboard.api.js` (create if missing)
+
+---
+
+### Priority 4: Purchases & Restocking Module (LOW)
+**Goal:** Implement purchase order and restocking workflow (mentioned in original roadmap).
+
+**Tasks:**
+1. Create `backend/models/purchase.model.js`
+2. Create `backend/controllers/purchase.controller.js`
+   - `GET/POST /api/purchases`
+   - Stock incrementation upon "Received" status
+3. Create frontend `Purchases.jsx` and `PurchaseForm.jsx`
+4. Integrate with Products module for stock updates
+
+**Files to create:**
+- `backend/models/purchase.model.js`
+- `backend/controllers/purchase.controller.js`
+- `backend/routes/purchase.routes.js`
+- `frontend/src/pages/Purchases.jsx`
+- `frontend/src/pages/PurchaseForm.jsx`
+- `frontend/src/features/purchase.api.js`
+
+---
+
+## 📋 Integration Checklist per Module
+
+For every module integration, follow these 5 steps:
+
+1. **Schema Alignment**: Ensure `frontend/validation/*.js` (Zod) matches `backend/models/*.js` (Mongoose)
+2. **API Layer**: Update/Create the feature file in `src/features/` using `axios`
+3. **Custom Hook**: Implement/Update the `useFeatureHook.js` with TanStack Query
+4. **UI Switch**: Replace Mock Data with the new Hook
+5. **Audit**: Ensure a log entry is created for every Write action (POST/PUT/DELETE)
+
+---
+
+## Operational Guidelines
+
+### ✅ Do
+- Use **Optimistic UI** for simple deletions
+- Use **Debouncing** (500ms) on all Search inputs
+- Keep **Modals for short forms** (Categories, Brands, Stock Adjust)
+- Keep **Full Pages for long forms** (Product, Purchase, Customer)
+- Use `getImageUrl()` for all image displays in frontend
+- Handle image load errors gracefully with `onError` fallback
+- Invalidate TanStack Query cache after mutations
+
+### ❌ Don't
+- Never hardcode the Backend URL; use `VITE_BACKEND_URL`
+- Do not store raw sensitive info in `activityLog` details
+- Avoid circular navigation; use the Sidebar for main module switching
+- Don't use `VITE_API_URL` - it's outdated, use `VITE_BACKEND_URL`
+- Don't skip error boundaries on async operations
+
+---
+
+## 📈 Project Completion Status
+
+**Overall Progress: ~88% Complete**
+
+- ✅ **Core Modules**: 12/12 fully implemented (Auth, Categories, Brands, Products, Customers, Suppliers, Employees, Sales, Returns, Discounts, Bundles, Settings)
+- ✅ **Dashboard**: Fully implemented with real API (stats, trends, categories, top products, low stock alerts)
+- ❌ **Monitoring**: Activity Logs needs backend implementation
+- ❌ **Reports**: Reports page needs backend API
+
+**Remaining Work:**
+1. Activity Logs Backend (4-6 hours)
+2. Reports Backend (6-8 hours)
+3. Optional: Purchases/Restocking module (8-10 hours)
+
+---
+
+*Last Updated: April 2, 2026*

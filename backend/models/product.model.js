@@ -29,7 +29,7 @@ const stockHistorySchema = new mongoose.Schema({
     type: {
         type: String,
         required: [true, 'Type of stock change is required.'],
-        enum: ['RESTOCK', 'SALE', 'RETURN', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT'],
+        enum: ['RESTOCK', 'SALE', 'RETURN', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT', 'EXCHANGE'],
     },
     reason: {
         type: String,
@@ -185,11 +185,10 @@ const productSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-productSchema.pre('save', function(next) {
+productSchema.pre('save', async function() {
     this.totalStock = this.variants.reduce((acc, variant) => {
         return variant.isDeleted ? acc : acc + variant.stock;
     }, 0);
-    next();
 });
 
 module.exports = mongoose.model('Product', productSchema);

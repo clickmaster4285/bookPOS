@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
+import { parseError } from '@/utils/errorHandler';
 
 const settingsAPI = {
   getSettings: () => api.get('/settings'),
@@ -8,7 +9,7 @@ const settingsAPI = {
     const formData = new FormData();
     Object.keys(settingsData).forEach(key => {
       const value = settingsData[key];
-      
+
       // Only append if value is NOT null/undefined
       if (value !== null && value !== undefined) {
         if (key === 'notifications') {
@@ -46,7 +47,28 @@ export const useUpdateSettings = () => {
       toast.success('System settings updated successfully!');
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to update settings.');
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 };
@@ -60,7 +82,28 @@ export const useUpdateProfile = () => {
       toast.success('Profile updated successfully!');
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to update profile.');
+      const parsedError = parseError(error);
+      
+      if (parsedError.fieldErrors.length > 0) {
+        const errorList = parsedError.fieldErrors
+          .map(e => `• ${e.fieldFormatted}: ${e.message}`)
+          .join('\n');
+        
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 5000,
+        });
+        
+        toast.error('Field Errors', {
+          description: errorList,
+          duration: 7000,
+        });
+      } else {
+        toast.error(parsedError.title, {
+          description: parsedError.description,
+          duration: 4000,
+        });
+      }
     },
   });
 };
