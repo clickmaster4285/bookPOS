@@ -386,6 +386,42 @@ exports.getDailyItemSummary = async (req, res) => {
                 }
             },
             {
+                $lookup: {
+                    from: 'products',
+                    localField: 'productId',
+                    foreignField: '_id',
+                    as: 'product'
+                }
+            },
+            {
+                $unwind: { path: '$product', preserveNullAndEmptyArrays: true }
+            },
+            {
+                $addFields: {
+                    variant: {
+                        $arrayElemAt: [
+                            {
+                                $filter: {
+                                    input: { $ifNull: ['$product.variants', []] },
+                                    as: 'v',
+                                    cond: { $eq: ['$$v._id', '$_id'] }
+                                }
+                            },
+                            0
+                        ]
+                    }
+                }
+            },
+            {
+                $project: {
+                    productName: 1,
+                    productId: 1,
+                    quantity: 1,
+                    revenue: 1,
+                    attributes: '$variant.attributes'
+                }
+            },
+            {
                 $sort: { revenue: -1 }
             }
         ]);
