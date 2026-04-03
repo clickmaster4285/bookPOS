@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useGetSalesHistory, useCancelSale, exportSalesToCSV } from "@/features/sale.api";
 import SaleDetailModal from "@/components/sale/SaleDetailModal";
+import SalesByProduct from "./components/SalesByProduct";
 import { useSettings } from "@/hooks/useSettings";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const Sales = () => {
   const { formatCurrency } = useSettings();
@@ -91,14 +93,23 @@ const Sales = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Sales</h1>
-        <p className="text-[14px] text-muted-foreground mt-1">
-          View sales transactions
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="page-title">Sales</h1>
+          <p className="text-[14px] text-muted-foreground mt-1">
+            View sales transactions
+          </p>
+        </div>
       </div>
 
-      {/* Stats Cards */}
+      <Tabs defaultValue="bills" className="w-full">
+        <TabsList className="mb-6 grid w-full max-w-sm grid-cols-2">
+          <TabsTrigger value="bills" className="font-bold">Sale By Bill</TabsTrigger>
+          <TabsTrigger value="products" className="font-bold">Sale By Products</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="bills" className="space-y-6 mt-0">
+          {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="border">
           <CardContent className="p-4">
@@ -175,10 +186,12 @@ const Sales = () => {
                 }}
               />
             </div>
-            <Button variant="outline" onClick={handleExport}>
-              <Download className="w-4 h-4 mr-2" />
-              Export CSV
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleExport}>
+                <Download className="w-4 h-4 mr-2" />
+                Export CSV
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -288,6 +301,12 @@ const Sales = () => {
           // Refresh will happen automatically via query invalidation
         }}
       />
+        </TabsContent>
+
+        <TabsContent value="products" className="mt-0">
+          <SalesByProduct />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

@@ -20,6 +20,7 @@ const ProductDetails = lazy(() => import('@/pages/product/ProductDetails'));
 // Customer Module
 const Customers = lazy(() => import('@/pages/customer/Customers'));
 const CustomerForm = lazy(() => import('@/pages/customer/CustomerForm'));
+const CustomerDetails = lazy(() => import('@/pages/customer/CustomerDetails'));
 
 // Employee Module
 const Employees = lazy(() => import('@/pages/employee/Employees'));
@@ -76,6 +77,8 @@ const AppRoutes = () => {
         {/* Customer Module */}
         <Route path="/customers" element={<ProtectedRoute><Layout><Customers /></Layout></ProtectedRoute>} />
         <Route path="/customers/new" element={<ProtectedRoute><Layout><CustomerForm /></Layout></ProtectedRoute>} />
+        <Route path="/customers/edit/:id" element={<ProtectedRoute><Layout><CustomerForm /></Layout></ProtectedRoute>} />
+        <Route path="/customers/:id" element={<ProtectedRoute><Layout><CustomerDetails /></Layout></ProtectedRoute>} />
 
         {/* Employee Module */}
         <Route path="/employees" element={<ProtectedRoute roles={['admin']}><Layout><Employees /></Layout></ProtectedRoute>} />

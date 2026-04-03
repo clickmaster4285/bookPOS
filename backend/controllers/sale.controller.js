@@ -92,11 +92,11 @@ exports.createSale = async (req, res) => {
 
             // Get original price
             const originalUnitPrice = variant.priceHistory[variant.priceHistory.length - 1].sellingPrice;
-            
+
             // Calculate Automatic Discount
             let autoDiscountPercent = 0;
-            const applicablePromo = activeAutoDiscounts.find(promo => 
-                promo.qualifyingProducts.includes(product._id) || 
+            const applicablePromo = activeAutoDiscounts.find(promo =>
+                promo.qualifyingProducts.includes(product._id) ||
                 promo.qualifyingVariants.includes(item.variantId.toString()) ||
                 promo.qualifyingCategories.includes(product.category) ||
                 promo.qualifyingBrands.includes(product.brand)
@@ -115,7 +115,7 @@ exports.createSale = async (req, res) => {
             const totalItemDiscountPercent = autoDiscountPercent + manualDiscountPercent;
             const discountAmountPerUnit = (originalUnitPrice * totalItemDiscountPercent) / 100;
             const unitPriceAfterDiscount = originalUnitPrice - discountAmountPerUnit;
-            
+
             const itemSubtotal = unitPriceAfterDiscount * item.quantity;
             const itemTaxAmount = (itemSubtotal * (product.taxRate || 0)) / 100;
 
@@ -205,10 +205,14 @@ exports.createSale = async (req, res) => {
 // Get sales history with advanced filtering and pagination
 exports.getAllSales = async (req, res) => {
     try {
-        const { search, startDate, endDate, page = 1, limit = 10 } = req.query;
+        const { search, startDate, endDate, customer, page = 1, limit = 10 } = req.query;
         const skip = (page - 1) * limit;
-        
+
         let query = {};
+
+        if (customer) {
+            query.customer = customer;
+        }
 
         // 2. Search Filter
         if (search) {
@@ -264,9 +268,9 @@ exports.getAllSales = async (req, res) => {
                 }
             ])
         ]);
-        
-        res.status(200).json({ 
-            success: true, 
+
+        res.status(200).json({
+            success: true,
             data: sales,
             stats: stats[0] || { totalCollection: 0, totalSales: 0, totalItems: 0, totalTax: 0, totalDiscount: 0 },
             pagination: {
@@ -290,9 +294,9 @@ exports.getSaleDetail = async (req, res) => {
             .populate('cashier', 'firstName lastName')
             .populate('customer', 'firstName lastName phonePrimary customerGroup email') // Added customer populate
             .populate('items.product', 'productName category brand');
-            
+
         if (!sale) return res.status(404).json({ success: false, message: 'Sale not found or access denied' });
-        
+
         res.status(200).json({ success: true, data: sale });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -301,33 +305,24 @@ exports.getSaleDetail = async (req, res) => {
 
 // Cancel a sale (void/refund)
 exports.cancelSale = async (req, res) => {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-        const sale = await Sale.findById(req.params.id).session(session);
+        const sale = await Sale.findById(req.params.id);
 
         if (!sale) {
-            await session.abortTransaction();
-            session.endSession();
             return res.status(404).json({ success: false, message: 'Sale not found' });
         }
 
         if (sale.status === 'CANCELLED') {
-            await session.abortTransaction();
-            session.endSession();
             return res.status(400).json({ success: false, message: 'Sale is already cancelled' });
         }
 
         if (sale.status === 'REFUNDED') {
-            await session.abortTransaction();
-            session.endSession();
             return res.status(400).json({ success: false, message: 'Sale has already been refunded' });
         }
 
         // Restore stock for each item
         for (const item of sale.items) {
-            const product = await Product.findById(item.product).session(session);
+            const product = await Product.findById(item.product);
             if (!product) {
                 console.error(`Product ${item.product} not found during sale cancellation`);
                 continue;
@@ -338,17 +333,14 @@ exports.cancelSale = async (req, res) => {
                 continue;
             }
             variant.stock += item.quantity;
-            await product.save({ session });
+            await product.save();
         }
 
         // Update sale status
         sale.status = 'CANCELLED';
         sale.cancelledAt = new Date();
         sale.cancelledBy = req.user._id;
-        await sale.save({ session });
-
-        await session.commitTransaction();
-        session.endSession();
+        await sale.save();
 
         // Return populated sale data for consistency
         const populatedSale = await Sale.findById(sale._id)
@@ -358,8 +350,48 @@ exports.cancelSale = async (req, res) => {
 
         res.status(200).json({ success: true, data: populatedSale });
     } catch (error) {
-        await session.abortTransaction();
-        session.endSession();
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Get end of day items sold summary
+exports.getDailyItemSummary = async (req, res) => {
+    try {
+        const { date } = req.query;
+        let queryDate = new Date();
+        if (date) {
+            queryDate = new Date(date);
+        }
+
+        const startOfDay = new Date(queryDate.setHours(0, 0, 0, 0));
+        const endOfDay = new Date(queryDate.setHours(23, 59, 59, 999));
+
+        const result = await Sale.aggregate([
+            {
+                $match: {
+                    createdAt: { $gte: startOfDay, $lte: endOfDay },
+                    status: 'COMPLETED'
+                }
+            },
+            {
+                $unwind: '$items'
+            },
+            {
+                $group: {
+                    _id: '$items.variantId',
+                    productName: { $first: '$items.productName' },
+                    productId: { $first: '$items.product' },
+                    quantity: { $sum: '$items.quantity' },
+                    revenue: { $sum: '$items.subtotal' }
+                }
+            },
+            {
+                $sort: { revenue: -1 }
+            }
+        ]);
+
+        res.status(200).json({ success: true, data: result });
+    } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
 };

@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
-import { Country, State, City } from "country-state-city";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -95,65 +94,121 @@ const EmployeeForm = () => {
 
   // ISO Codes for library selection
   const [isoCodes, setIsoCodes] = useState({ country: "", state: "" });
+  
+  // Location data state
+  const [countries, setCountries] = useState([]);
+  const [states, setStates] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [locationDataLoaded, setLocationDataLoaded] = useState(false);
 
-  const countries = useMemo(() => Country.getAllCountries().map(c => ({ label: c.name, value: c.isoCode })), []);
-  const states = useMemo(() => isoCodes.country ? State.getStatesOfCountry(isoCodes.country).map(s => ({ label: s.name, value: s.isoCode })) : [], [isoCodes.country]);
-  const cities = useMemo(() => (isoCodes.country && isoCodes.state) ? City.getCitiesOfState(isoCodes.country, isoCodes.state).map(c => ({ label: c.name, value: c.name })) : [], [isoCodes.country, isoCodes.state]);
+  // Load country-state-city library only when component mounts
+  useEffect(() => {
+    const loadLocationData = async () => {
+      try {
+        const { Country, State, City } = await import('country-state-city');
+        
+        // Load countries
+        const countryList = Country.getAllCountries().map(c => ({ label: c.name, value: c.isoCode }));
+        setCountries(countryList);
+        setLocationDataLoaded(true);
+      } catch (error) {
+        console.error('Failed to load location data:', error);
+      }
+    };
+    
+    loadLocationData();
+  }, []);
+
+  // Update states when country changes
+  useEffect(() => {
+    if (isoCodes.country && locationDataLoaded) {
+      const loadStates = async () => {
+        const { State } = await import('country-state-city');
+        const stateList = State.getStatesOfCountry(isoCodes.country).map(s => ({ label: s.name, value: s.isoCode }));
+        setStates(stateList);
+      };
+      
+      loadStates();
+    } else if (!isoCodes.country) {
+      setStates([]);
+    }
+  }, [isoCodes.country, locationDataLoaded]);
+
+  // Update cities when state changes
+  useEffect(() => {
+    if (isoCodes.country && isoCodes.state && locationDataLoaded) {
+      const loadCities = async () => {
+        const { City } = await import('country-state-city');
+        const cityList = City.getCitiesOfState(isoCodes.country, isoCodes.state).map(c => ({ label: c.name, value: c.name }));
+        setCities(cityList);
+      };
+      
+      loadCities();
+    } else if (!isoCodes.state) {
+      setCities([]);
+    }
+  }, [isoCodes.country, isoCodes.state, locationDataLoaded]);
 
   useEffect(() => {
-    if (isEdit && existingUser) {
-      const countryObj = Country.getAllCountries().find(c => c.name === existingUser.address?.country);
-      const countryIso = countryObj?.isoCode || "";
-      
-      const stateObj = countryIso ? State.getStatesOfCountry(countryIso).find(s => s.name === existingUser.address?.state) : null;
-      const stateIso = stateObj?.isoCode || "";
+    if (isEdit && existingUser && locationDataLoaded) {
+      const loadAndSetData = async () => {
+        const { Country, State } = await import('country-state-city');
+        
+        const countryObj = Country.getAllCountries().find(c => c.name === existingUser.address?.country);
+        const countryIso = countryObj?.isoCode || "";
+        
+        const stateObj = countryIso ? State.getStatesOfCountry(countryIso).find(s => s.name === existingUser.address?.state) : null;
+        const stateIso = stateObj?.isoCode || "";
 
-      setForm({
-        firstName: existingUser.firstName || "",
-        lastName: existingUser.lastName || "",
-        email: existingUser.email || "",
-        phone: existingUser.phone || "",
-        role: existingUser.role || "",
-        employment: {
-          hireDate: existingUser.employment?.hireDate?.split('T')[0] || "",
-          designation: existingUser.employment?.designation || "",
-          department: existingUser.employment?.department || "",
-          status: existingUser.employment?.status || "ACTIVE",
-        },
-        shift: {
-          startTime: existingUser.shift?.startTime || "",
-          endTime: existingUser.shift?.endTime || "",
-          workDays: existingUser.shift?.workDays || [],
-        },
-        salary: {
-          baseAmount: existingUser.salary?.baseAmount || 0,
-          payType: existingUser.salary?.payType || "SALARY",
-          paymentMethod: existingUser.salary?.paymentMethod || "CASH",
-          bankDetails: {
-            bankName: existingUser.salary?.bankDetails?.bankName || "",
-            accountNumber: existingUser.salary?.bankDetails?.accountNumber || "",
-            iban: existingUser.salary?.bankDetails?.iban || "",
+        setForm({
+          firstName: existingUser.firstName || "",
+          lastName: existingUser.lastName || "",
+          email: existingUser.email || "",
+          phone: existingUser.phone || "",
+          role: existingUser.role || "",
+          employment: {
+            hireDate: existingUser.employment?.hireDate?.split('T')[0] || "",
+            designation: existingUser.employment?.designation || "",
+            department: existingUser.employment?.department || "",
+            status: existingUser.employment?.status || "ACTIVE",
+          },
+          shift: {
+            startTime: existingUser.shift?.startTime || "",
+            endTime: existingUser.shift?.endTime || "",
+            workDays: existingUser.shift?.workDays || [],
+          },
+          salary: {
+            baseAmount: existingUser.salary?.baseAmount || 0,
+            payType: existingUser.salary?.payType || "SALARY",
+            paymentMethod: existingUser.salary?.paymentMethod || "CASH",
+            bankDetails: {
+              bankName: existingUser.salary?.bankDetails?.bankName || "",
+              accountNumber: existingUser.salary?.bankDetails?.accountNumber || "",
+              iban: existingUser.salary?.bankDetails?.iban || "",
+            }
+          },
+          address: {
+            street: existingUser.address?.street || "",
+            city: existingUser.address?.city || "",
+            state: existingUser.address?.state || "",
+            zip: existingUser.address?.zip || "",
+            country: existingUser.address?.country || "",
+          },
+          emergencyContact: {
+            name: existingUser.emergencyContact?.name || "",
+            relationship: existingUser.emergencyContact?.relationship || "",
+            phone: existingUser.emergencyContact?.phone || "",
           }
-        },
-        address: {
-          street: existingUser.address?.street || "",
-          city: existingUser.address?.city || "",
-          state: existingUser.address?.state || "",
-          zip: existingUser.address?.zip || "",
-          country: existingUser.address?.country || "",
-        },
-        emergencyContact: {
-          name: existingUser.emergencyContact?.name || "",
-          relationship: existingUser.emergencyContact?.relationship || "",
-          phone: existingUser.emergencyContact?.phone || "",
+        });
+        setIsoCodes({ country: countryIso, state: stateIso });
+        if (existingUser.permissions) {
+          setPermissions(existingUser.permissions);
         }
-      });
-      setIsoCodes({ country: countryIso, state: stateIso });
-      if (existingUser.permissions) {
-        setPermissions(existingUser.permissions);
-      }
+      };
+      
+      loadAndSetData();
     }
-  }, [isEdit, existingUser]);
+  }, [isEdit, existingUser, locationDataLoaded]);
 
   const set = (path, value) => {
     const parts = path.split('.');

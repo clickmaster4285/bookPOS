@@ -22,7 +22,7 @@ exports.getSettings = async (req, res) => {
         lowStockThreshold: 10
       });
     }
-    res.status(200).json(settings);
+    res.status(200).json({ success: true, data: settings });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

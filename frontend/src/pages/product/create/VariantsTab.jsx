@@ -38,7 +38,7 @@ const VariantsTab = ({
       </div>
 
       <div className="space-y-6">
-        {formData.variants.map((variant, vIdx) => (
+        {[...formData.variants].map((variant, i) => ({ variant, vIdx: i })).reverse().map(({ variant, vIdx }) => (
           <Card key={vIdx} className="border-none shadow-md overflow-hidden relative group">
             {formData.variants.length > 1 && (
               <Button

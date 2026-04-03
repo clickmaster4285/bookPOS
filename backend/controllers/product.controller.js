@@ -8,6 +8,7 @@ const { createProductSchema, updateProductSchema } = require('../validation/prod
 const { transformEmptyStringsToNull, cleanupUploadedFiles, createInitialVariantHistory, checkVariantUniqueness } = require('../utils/product.utils');
 const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
 const Fuse = require('fuse.js');
+const ImageOptimizer = require('../utils/imageOptimizer'); // NEW: Image optimization utility
 
 const MAX_VARIANT_IMAGE_TOTAL_SIZE = 25 * 1024 * 1024; // 25MB file size limit per variant
 
@@ -67,6 +68,28 @@ const _processVariantData = async (variantData, productName, productId, variantI
     };
 };
 
+/**
+ * ============================================================================
+ * PROCESS AND MOVE VARIANT IMAGES
+ * ============================================================================
+ * 
+ * PURPOSE:
+ * This function handles uploaded image files and moves them to the permanent
+ * storage directory. It also prepares the images for optimization.
+ * 
+ * DATA FLOW:
+ * 1. Receive uploaded files from Multer middleware
+ * 2. Validate total file size (max 25MB per variant)
+ * 3. Create sanitized filename from product name
+ * 4. Move files from temp upload directory to permanent directory
+ * 5. Store file paths in variant data
+ * 6. Return variants with image paths attached
+ * 
+ * @param {Array} files - Uploaded files from Multer
+ * @param {Array} variants - Product variants data
+ * @param {string} productName - Product name for filename generation
+ * @returns {Array} - Variants with image paths attached
+ */
 const processAndMoveVariantImages = (files, variants, productName) => {
     const uploadDir = path.join(__dirname, '../uploads/products');
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -167,6 +190,43 @@ const createProduct = async (req, res, next) => {
             lastRestocked: processedVariants.some(v => v.stock > 0) ? new Date() : null,
             isDeleted: false,
         });
+
+        // ========================================================================
+        // NEW: OPTIMIZE IMAGES AFTER SAVING PRODUCT
+        // ========================================================================
+        // This runs AFTER the product is saved to database
+        // We don't await this, so the API response is fast
+        // Images are optimized in the background
+        
+        const imagePathsToOptimize = [];
+        
+        // Collect all image paths from all variants
+        for (const variant of processedVariants) {
+            if (variant.images && variant.images.length > 0) {
+                for (const imagePath of variant.images) {
+                    imagePathsToOptimize.push(imagePath);
+                }
+            }
+        }
+        
+        // Optimize images if there are any
+        if (imagePathsToOptimize.length > 0) {
+            const outputDir = path.join(__dirname, '../uploads/products/optimized');
+            
+            // Optimize in background (don't wait for response)
+            ImageOptimizer.optimizeMultiple(imagePathsToOptimize, outputDir)
+                .then((results) => {
+                    console.log(`[Product] Optimized ${results.length} images for product: ${productName}`);
+                    
+                    // Optional: Update product with optimized image paths in database
+                    // This would allow serving optimized images directly
+                    // For now, we just keep the optimized files on disk
+                })
+                .catch((error) => {
+                    console.error(`[Product] Failed to optimize images:`, error);
+                    // Don't throw error - optimization failure shouldn't break the app
+                });
+        }
 
         res.status(201).json(product);
     } catch (error) {
@@ -548,7 +608,7 @@ const updateProduct = async (req, res, next) => {
         }
 
         await product.save();
-        
+
         // Re-populate the product after saving to ensure descriptive user info is returned
         const updatedProduct = await Product.findById(product._id)
             .populate('category')
@@ -565,6 +625,45 @@ const updateProduct = async (req, res, next) => {
                 path: 'variants.priceHistory.changedBy',
                 select: 'firstName lastName'
             });
+
+        // ========================================================================
+        // NEW: OPTIMIZE IMAGES AFTER UPDATING PRODUCT (Same as create)
+        // ========================================================================
+        // This runs AFTER the product is saved to database
+        // We don't await this, so the API response is fast
+        // Images are optimized in the background
+        
+        const imagePathsToOptimize = [];
+        
+        // Collect all image paths from all variants (only newly uploaded ones)
+        if (req.files && req.files.length > 0) {
+            // If files were uploaded, optimize ALL images from all variants
+            for (const variant of updatedProduct.variants) {
+                if (variant.images && variant.images.length > 0) {
+                    for (const imagePath of variant.images) {
+                        // Only optimize if not already optimized (check if path contains 'optimized')
+                        if (!imagePath.includes('/optimized/')) {
+                            imagePathsToOptimize.push(imagePath);
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Optimize images if there are any
+        if (imagePathsToOptimize.length > 0) {
+            const outputDir = path.join(__dirname, '../uploads/products/optimized');
+            
+            // Optimize in background (don't wait for response)
+            ImageOptimizer.optimizeMultiple(imagePathsToOptimize, outputDir)
+                .then((results) => {
+                    console.log(`[Product Update] Optimized ${results.length} images for product: ${product.productName}`);
+                })
+                .catch((error) => {
+                    console.error(`[Product Update] Failed to optimize images:`, error);
+                    // Don't throw error - optimization failure shouldn't break the app
+                });
+        }
 
         res.status(200).json(updatedProduct);
 
