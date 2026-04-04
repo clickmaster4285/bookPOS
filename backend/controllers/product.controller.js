@@ -8,9 +8,9 @@ const { createProductSchema, updateProductSchema } = require('../validation/prod
 const { transformEmptyStringsToNull, cleanupUploadedFiles, createInitialVariantHistory, checkVariantUniqueness } = require('../utils/product.utils');
 const { checkRequiredFields, formatJoiError, formatDuplicateError } = require('../utils/errorFormatter');
 const Fuse = require('fuse.js');
-const ImageOptimizer = require('../utils/imageOptimizer'); // NEW: Image optimization utility
+const ImageOptimizer = require('../utils/imageOptimizer'); 
 
-const MAX_VARIANT_IMAGE_TOTAL_SIZE = 25 * 1024 * 1024; // 25MB file size limit per variant
+const MAX_VARIANT_IMAGE_TOTAL_SIZE = 25 * 1024 * 1024; // 25MB file size limit per variant 
 
 // Required fields for product creation/update
 const REQUIRED_FIELDS = ['productName', 'category', 'brand', 'variants'];
@@ -69,9 +69,7 @@ const _processVariantData = async (variantData, productName, productId, variantI
 };
 
 /**
- * ============================================================================
  * PROCESS AND MOVE VARIANT IMAGES
- * ============================================================================
  * 
  * PURPOSE:
  * This function handles uploaded image files and moves them to the permanent
@@ -84,11 +82,6 @@ const _processVariantData = async (variantData, productName, productId, variantI
  * 4. Move files from temp upload directory to permanent directory
  * 5. Store file paths in variant data
  * 6. Return variants with image paths attached
- * 
- * @param {Array} files - Uploaded files from Multer
- * @param {Array} variants - Product variants data
- * @param {string} productName - Product name for filename generation
- * @returns {Array} - Variants with image paths attached
  */
 const processAndMoveVariantImages = (files, variants, productName) => {
     const uploadDir = path.join(__dirname, '../uploads/products');
@@ -191,9 +184,8 @@ const createProduct = async (req, res, next) => {
             isDeleted: false,
         });
 
-        // ========================================================================
         // NEW: OPTIMIZE IMAGES AFTER SAVING PRODUCT
-        // ========================================================================
+        // 
         // This runs AFTER the product is saved to database
         // We don't await this, so the API response is fast
         // Images are optimized in the background
@@ -626,9 +618,8 @@ const updateProduct = async (req, res, next) => {
                 select: 'firstName lastName'
             });
 
-        // ========================================================================
         // NEW: OPTIMIZE IMAGES AFTER UPDATING PRODUCT (Same as create)
-        // ========================================================================
+        // 
         // This runs AFTER the product is saved to database
         // We don't await this, so the API response is fast
         // Images are optimized in the background

@@ -93,9 +93,10 @@ export default function ProductImage({ src, alt, className, size = "md", priorit
 
     // Get optimal image size based on display size
     const optimalWidth = getImageSize(size);
-    
-    // Generate srcset for responsive images (multiple sizes for different screens)
-    const srcSet = generateSrcSet(imageUrl, [optimalWidth / 2, optimalWidth, optimalWidth * 2]);
+
+    // Generate srcset for responsive images using OPTIMIZED URL (not original)
+    // This ensures browser downloads the compressed WebP versions
+    const srcSet = generateSrcSet(optimizedUrl || imageUrl, [optimalWidth / 2, optimalWidth, optimalWidth * 2]);
 
     return (
         <div className={cn("relative overflow-hidden rounded-md bg-muted", sizeMap[size], className)}>
@@ -103,7 +104,7 @@ export default function ProductImage({ src, alt, className, size = "md", priorit
             {isLoading && (
                 <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-muted via-muted-foreground/10 to-muted" />
             )}
-            
+
             <img
                 // Try optimized version first, fall back to original
                 src={optimizedUrl || imageUrl}
