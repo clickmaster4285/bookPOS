@@ -242,7 +242,7 @@ const Settings = () => {
         </TabsList>
 
         <Form {...settingsForm}>
-          <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit, (errors) => console.log('Settings Form Errors:', errors))}>
+          <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit)}>
             {/* General Settings */}
             <TabsContent value="general" className="space-y-4">
               <Card>
@@ -584,7 +584,7 @@ const Settings = () => {
         {/* Profile Settings */}
         <TabsContent value="profile" className="space-y-4">
           <Form {...profileForm}>
-            <form onSubmit={profileForm.handleSubmit(onProfileSubmit, (errors) => console.log('Profile Form Errors:', errors))}>
+            <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
               <Card>
                 <CardHeader>
                   <CardTitle>Account Information</CardTitle>

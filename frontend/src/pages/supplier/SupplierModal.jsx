@@ -1,11 +1,11 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import FormField from "@/components/FormField";
 import { useSupplierHook } from "@/hooks/useSupplierHook";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Country, State, City } from 'country-state-city';
+import LocationSelector from "@/components/LocationSelector";
 
 export default function SupplierModal({ open, onOpenChange, supplierData }) {
   const {
@@ -19,64 +19,32 @@ export default function SupplierModal({ open, onOpenChange, supplierData }) {
 
   const isPending = createSupplierMutation.isPending || updateSupplierMutation.isPending;
 
-  // Memoize countries for performance
-  const countries = useMemo(() => Country.getAllCountries().map(c => ({
-    value: c.isoCode,
-    label: c.name
-  })), []);
+  // Location state
+  const [locationCodes, setLocationCodes] = useState({
+    country: "",
+    state: ""
+  });
 
-  // Find the country code based on the saved country name (if editing)
-  const [selectedCountryCode, setSelectedCountryCode] = useState("");
-  const [selectedStateCode, setSelectedStateCode] = useState("");
-
-  useEffect(() => {
-    if (formData.address.country) {
-      const country = Country.getAllCountries().find(c => c.name === formData.address.country || c.isoCode === formData.address.country);
-      if (country) setSelectedCountryCode(country.isoCode);
-    } else {
-      setSelectedCountryCode("");
+  // Handle location changes
+  const handleLocationChange = (countryCode, countryName, stateCode, stateName, cityName) => {
+    if (countryCode !== undefined && countryName !== undefined) {
+      setLocationCodes(prev => ({ ...prev, country: countryCode }));
+      updateFormField("address.country", countryName);
+      // Reset dependent fields
+      updateFormField("address.state", "");
+      updateFormField("address.city", "");
     }
-  }, [formData.address.country]);
-
-  useEffect(() => {
-    if (selectedCountryCode && formData.address.state) {
-      const state = State.getStatesOfCountry(selectedCountryCode).find(s => s.name === formData.address.state || s.isoCode === formData.address.state);
-      if (state) setSelectedStateCode(state.isoCode);
-    } else {
-      setSelectedStateCode("");
+    
+    if (stateCode !== undefined && stateName !== undefined) {
+      setLocationCodes(prev => ({ ...prev, state: stateCode }));
+      updateFormField("address.state", stateName);
+      // Reset city
+      updateFormField("address.city", "");
     }
-  }, [selectedCountryCode, formData.address.state]);
-
-  const states = useMemo(() => {
-    if (!selectedCountryCode) return [];
-    return State.getStatesOfCountry(selectedCountryCode).map(s => ({
-      value: s.isoCode,
-      label: s.name
-    }));
-  }, [selectedCountryCode]);
-
-  const cities = useMemo(() => {
-    if (!selectedCountryCode || !selectedStateCode) return [];
-    return City.getCitiesOfState(selectedCountryCode, selectedStateCode).map(c => ({
-      value: c.name,
-      label: c.name
-    }));
-  }, [selectedCountryCode, selectedStateCode]);
-
-  const handleCountryChange = (countryCode) => {
-    const countryName = Country.getCountryByCode(countryCode)?.name || "";
-    setSelectedCountryCode(countryCode);
-    setSelectedStateCode("");
-    updateFormField("address.country", countryName);
-    updateFormField("address.state", "");
-    updateFormField("address.city", "");
-  };
-
-  const handleStateChange = (stateCode) => {
-    const stateName = State.getStateByCodeAndCountry(stateCode, selectedCountryCode)?.name || "";
-    setSelectedStateCode(stateCode);
-    updateFormField("address.state", stateName);
-    updateFormField("address.city", "");
+    
+    if (cityName !== undefined) {
+      updateFormField("address.city", cityName);
+    }
   };
 
   const handleSubmit = async () => {
@@ -192,42 +160,24 @@ export default function SupplierModal({ open, onOpenChange, supplierData }) {
                   value={formData.address.street}
                   onChange={(val) => updateFormField("address.street", val)}
                 />
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    label="Country"
-                    fieldType="select"
-                    placeholder="Select Country"
-                    value={selectedCountryCode}
-                    onChange={handleCountryChange}
-                    options={countries}
-                  />
-                  <FormField
-                    label="State/Province"
-                    fieldType="select"
-                    placeholder="Select State"
-                    value={selectedStateCode}
-                    onChange={handleStateChange}
-                    options={states}
-                    disabled={!selectedCountryCode}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    label="City"
-                    fieldType="select"
-                    placeholder="Select City"
-                    value={formData.address.city}
-                    onChange={(val) => updateFormField("address.city", val)}
-                    options={cities}
-                    disabled={!selectedStateCode}
-                  />
-                  <FormField
-                    label="Zip/Postal Code"
-                    placeholder="12345"
-                    value={formData.address.zipCode}
-                    onChange={(val) => updateFormField("address.zipCode", val)}
-                  />
-                </div>
+                
+                {/* Reusable Location Selector */}
+                <LocationSelector
+                  countryValue={locationCodes.country}
+                  stateValue={locationCodes.state}
+                  cityValue={formData.address.city}
+                  onCountryChange={(code, name) => handleLocationChange(code, name, undefined, undefined, undefined)}
+                  onStateChange={(code, name) => handleLocationChange(undefined, undefined, code, name, undefined)}
+                  onCityChange={(name) => handleLocationChange(undefined, undefined, undefined, undefined, name)}
+                  disabled={isPending}
+                />
+                
+                <FormField
+                  label="Zip/Postal Code"
+                  placeholder="12345"
+                  value={formData.address.zipCode}
+                  onChange={(val) => updateFormField("address.zipCode", val)}
+                />
               </TabsContent>
 
               <TabsContent value="financial" className="mt-0 space-y-4">

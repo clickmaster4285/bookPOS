@@ -18,6 +18,7 @@ import CartSidebar from "./components/CartSidebar";
 import CustomerModal from "./components/CustomerModal";
 import { PaymentDialog, LoadHeldDialog, ReceiptDialog } from "./components/POSDialogs";
 import { usePOSCart } from "./components/usePOSCart";
+import ReceiptPrint from "@/components/receipt/ReceiptPrint";
 
 const POS = () => {
   const navigate = useNavigate();
@@ -129,26 +130,7 @@ const POS = () => {
     try {
       const response = await createSaleMutation.mutateAsync(saleData);
       const sale = response.data;
-      setLastSale({
-        billNumber: sale.billNumber,
-        createdAt: sale.createdAt,
-        customer: sale.customer,
-        items: sale.items.map(i => ({ 
-          name: i.productName, 
-          quantity: i.quantity, 
-          originalPrice: i.originalUnitPrice, 
-          subtotal: i.subtotal,
-          taxRate: i.taxRate,
-          taxAmount: i.taxAmount
-        })),
-        subtotal: sale.subtotal,
-        totalTax: sale.totalTax,
-        totalDiscount: sale.globalDiscountAmount + sale.items.reduce((s, i) => s + i.discountAmount, 0),
-        finalAmount: sale.finalAmount,
-        paymentMethod: sale.paymentMethod,
-        amountReceived: sale.amountReceived,
-        changeAmount: sale.changeAmount,
-      });
+      setLastSale(sale);
       logActivity("Sale Created", "billing", `${sale.billNumber} — ${formatCurrency(sale.finalAmount)}`, `${user?.firstName} ${user?.lastName}`, user?._id);
       setPaymentOpen(false); resetCart(); setCashReceived(""); setSelectedPaymentMethod(null); setReceiptOpen(true); setSelectedCustomer(null);
       toast.success(`Sale Completed: ${sale.billNumber}`);
@@ -161,14 +143,42 @@ const POS = () => {
   };
 
   const printReceipt = () => {
-    const printWindow = window.open("");
-    if (!printWindow || !lastSale) return;
-    const itemsHtml = lastSale.items.map((i) => `<div class="item-row"><div class="item-name">${i.name}</div><div class="item-details"><span>${i.quantity} x ${formatCurrency(i.originalPrice)} ${i.taxRate > 0 ? `(T:${i.taxRate}%)` : ''}</span><span>${formatCurrency(i.subtotal)}</span></div></div>`).join("");
-    const taxSummaryHtml = lastSale.items.filter(i => (i.taxRate || 0) > 0).length > 0 
-      ? `<div class="divider"></div><div class="center bold" style="font-size: 10px; margin-bottom: 5px;">TAX SUMMARY</div>${lastSale.items.filter(i => (i.taxRate || 0) > 0).map(i => `<div class="summary-row" style="font-size: 10px;"><span>${i.name} (${i.taxRate}%)</span><span>${formatCurrency(i.taxAmount || 0)}</span></div>`).join("")}` : "";
+    try {
+      const printContent = document.getElementById("receipt-print-area");
+      if (!printContent) {
+        toast.error("Unable to find print content");
+        return;
+      }
 
-    printWindow.document.write(`<html><head><title>Receipt - ${lastSale.billNumber}</title><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>@page { size: 80mm auto; margin: 0; } * { box-sizing: border-box; } html, body { font-family: 'Courier New', Courier, monospace; font-size: 12px; line-height: 1.4; width: 80mm; max-width: 80mm; min-width: 80mm; margin: 0; padding: 3mm; color: #000; overflow: hidden; } .center { text-align: center; } .logo { max-width: 60px; margin-bottom: 5px; } .company-name { font-size: 16px; font-weight: bold; text-transform: uppercase; margin: 3px 0; } .company-info { font-size: 10px; margin-bottom: 3px; } .divider { border-top: 1px dashed #000; margin: 8px 0; } .bold { font-weight: bold; } .text-right { text-align: right; } .item-row { margin-bottom: 6px; } .item-name { font-weight: bold; text-transform: uppercase; } .item-details { display: flex; justify-content: space-between; padding-left: 0; } .summary-row { display: flex; justify-content: space-between; margin-bottom: 2px; } .total-row { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; margin-top: 5px; padding-top: 5px; border-top: 1px solid #000; } .footer { margin-top: 15px; font-size: 11px; page-break-inside: avoid; } .thanks { font-size: 13px; font-weight: bold; margin-top: 8px; } @media print { html, body { width: 80mm; max-width: 80mm; min-width: 80mm; padding: 3mm; overflow: hidden; } .no-print { display: none; } }</style></head><body><div class="center">${logoUrl ? `<img src="${logoUrl}" class="logo" />` : `<div style="font-size: 24px; margin-bottom: 8px;">🏪</div>`}<div class="company-name">${companyInfo?.name || 'BookStore POS'}</div>${companyInfo?.address ? `<div class="company-info">${companyInfo.address}</div>` : ""}${companyInfo?.phone ? `<div class="company-info">Tel: ${companyInfo.phone}</div>` : ""}</div><div class="divider"></div><div class="info-row"><span>Bill No:</span><span class="bold">${lastSale.billNumber}</span></div><div class="info-row"><span>Date:</span><span>${new Date(lastSale.createdAt).toLocaleString()}</span></div>${lastSale.customer ? `<div class="info-row"><span>Customer:</span><span>${lastSale.customer.firstName} ${lastSale.customer.lastName}</span></div>` : ""}<div class="divider"></div><div class="bold" style="margin-bottom: 5px;">ITEMS</div>${itemsHtml}<div class="divider"></div><div class="summary-row"><span>Subtotal</span><span>${formatCurrency(lastSale.subtotal)}</span></div>${lastSale.totalDiscount > 0 ? `<div class="summary-row"><span>Total Discount</span><span>-${formatCurrency(lastSale.totalDiscount)}</span></div>` : ""}<div class="summary-row"><span>Total Tax</span><span>${formatCurrency(lastSale.totalTax)}</span></div>${taxSummaryHtml}<div class="total-row"><span>TOTAL</span><span>${formatCurrency(lastSale.finalAmount)}</span></div><div class="divider"></div><div class="info-row"><span>Payment:</span><span class="bold">${lastSale.paymentMethod}</span></div><div class="footer center"><div class="thanks">${receipt?.footerMessage || 'THANK YOU!'}</div></div><script>window.onload = () => { setTimeout(() => { window.print(); window.addEventListener('afterprint', () => { window.close(); }); }, 300); };</script></body></html>`);
-    printWindow.document.close();
+      const printWindow = window.open("");
+      if (!printWindow) {
+        toast.error("Unable to open print window. Please allow popups.");
+        return;
+      }
+
+      printWindow.document.write(`
+      <html>
+        <head>
+          <title>Receipt - ${lastSale?.billNumber}</title>
+          <style>
+            @page { size: 80mm auto; margin: 0; }
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: 'Courier New', Courier, monospace; font-size: 12px; line-height: 1.4; width: 100%; margin: 0 auto; padding: 5mm; color: #000; background: #fff; }
+            @media print { body { width: 100%; margin: 0; padding: 5mm; } }
+          </style>
+        </head>
+        <body>${printContent.innerHTML}</body>
+      </html>
+    `);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 250);
+    } catch (err) {
+      toast.error("Failed to print receipt");
+    }
   };
 
   const changeAmount = cashReceived ? (parseFloat(cashReceived) - total).toFixed(2) : "0.00";
@@ -287,6 +297,10 @@ const POS = () => {
         onOpenChange={setReceiptOpen}
         printReceipt={printReceipt}
       />
+
+      <div id="receipt-print-area" className="hidden">
+        {lastSale && <ReceiptPrint sale={lastSale} />}
+      </div>
 
       <CustomerModal
         isOpen={isCustomerModalOpen}

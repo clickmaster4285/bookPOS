@@ -28,7 +28,11 @@ const ProductGallery = ({
   onLoadHeld,
   formatCurrency
 }) => {
-  const displayItems = activeCategory === "Bundles" ? bundles : products;
+  const displayItems = activeCategory === "All" 
+    ? [...products, ...bundles] 
+    : activeCategory === "Bundles" 
+      ? bundles 
+      : products;
 
   return (
     <div className="flex-1 flex flex-col min-w-0">

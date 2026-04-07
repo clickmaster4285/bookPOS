@@ -19,6 +19,7 @@ import {
 import EmptyState from "@/components/EmptyState";
 import { toast } from "sonner";
 import { useGetAllBrands, useDeleteBrand } from "@/features/brand.api";
+import { useDebounce } from "@/hooks/useDebounce";
 import { getImageUrl } from "@/lib/utils";
 import BrandModal from "./BrandModal";
 
@@ -27,10 +28,13 @@ const Brands = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState(null);
+  
+  // Debounce search term to reduce API calls
+  const debouncedSearch = useDebounce(searchTerm, 500);
 
-  // Fetch brands with filters
+  // Fetch brands with debounced filters
   const { data: brandsData, isLoading } = useGetAllBrands(
-    { search: searchTerm, status: statusFilter !== "all" ? statusFilter : undefined }
+    { search: debouncedSearch, status: statusFilter !== "all" ? statusFilter : undefined }
   );
 
   const deleteMutation = useDeleteBrand();

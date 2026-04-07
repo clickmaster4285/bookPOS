@@ -12,6 +12,7 @@ const { initializeAdminAccount } = require('./config/bootstrap');
 
 const app = express();
 const PORT = process.env.PORT;
+const HOST = process.env.HOST;
 
 // Rate limiting
 const limiter = rateLimit({
@@ -69,7 +70,7 @@ async function startServer() {
     await initializeAdminAccount();
     app.listen(PORT, () => {
       console.info(`🚀 Server is running on port ${PORT}`);
-      console.info(`📊 Health check available at http://localhost:${PORT}/health`);
+      console.info(`📊 Health check available at http://${HOST}:${PORT}/health`);
     });
   } catch (error) {
     console.error('Failed to start server:', error);

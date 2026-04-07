@@ -92,6 +92,14 @@ export const exportSalesToCSV = async (params = {}) => {
   const a = document.createElement('a');
   a.href = url;
   a.download = `sales-${new Date().toISOString().split('T')[0]}.csv`;
-  a.click();
-  window.URL.revokeObjectURL(url);
+};
+
+export const useGetDailyItemSummary = (date) => {
+  return useQuery({
+    queryKey: ['sales', 'daily-items', date],
+    queryFn: async () => {
+      const response = await api.get('/sales/reports/daily-items', { params: { date } });
+      return response.data;
+    },
+  });
 };

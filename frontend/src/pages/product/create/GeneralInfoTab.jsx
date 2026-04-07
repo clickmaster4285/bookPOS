@@ -90,7 +90,7 @@ const GeneralInfoTab = ({
               label="Description"
               fieldType="textarea"
               placeholder="Tell us more about this product..."
-              className="min-h-[120px]"
+              className="min-h-30"
               value={formData.description}
               onChange={(val) => updateFormField("description", val)}
             />

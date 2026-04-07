@@ -32,8 +32,10 @@ export const useDashboardStats = (params = {}) => {
   return useQuery({
     queryKey: ['dashboard', 'stats', JSON.stringify(params)],
     queryFn: () => fetchDashboardStats(params),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    refetchInterval: 60 * 1000, // Refetch every minute when component is mounted
+    staleTime: 5 * 60 * 1000, // 5 minutes - data stays fresh for 5 min
+    refetchInterval: 5 * 60 * 1000, // Refetch every 5 minutes
+    refetchIntervalInBackground: false, // Only refetch when tab is visible
+    refetchOnWindowFocus: true, // Refetch when user returns to tab
   });
 };
 
@@ -44,8 +46,9 @@ export const useQuickStats = () => {
   return useQuery({
     queryKey: ['dashboard', 'quick-stats'],
     queryFn: fetchQuickStats,
-    staleTime: 2 * 60 * 1000, // 2 minutes
-    refetchInterval: 30 * 1000, // Refetch every 30 seconds
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    refetchInterval: 5 * 60 * 1000, // Refetch every 5 minutes
+    refetchIntervalInBackground: false, // Only refetch when tab is visible
   });
 };
 

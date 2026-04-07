@@ -19,6 +19,7 @@ import {
 import EmptyState from "@/components/EmptyState";
 import SupplierModal from "./SupplierModal";
 import { useGetAllSuppliers, useDeleteSupplier } from "@/features/supplier.api";
+import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
 
 const Suppliers = () => {
@@ -26,10 +27,13 @@ const Suppliers = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
+  
+  // Debounce search term to reduce API calls
+  const debouncedSearch = useDebounce(searchTerm, 500);
 
-  // Fetch suppliers with filters
+  // Fetch suppliers with debounced filters
   const { data: suppliersData, isLoading } = useGetAllSuppliers({
-    search: searchTerm,
+    search: debouncedSearch,
     status: statusFilter !== "all" ? statusFilter : undefined
   });
 

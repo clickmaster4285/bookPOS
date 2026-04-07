@@ -86,9 +86,6 @@ const ReceiptPrint = ({ sale }) => {
           </style>
         </head>
         <body>
-          <button onclick="window.print(); setTimeout(() => window.close(), 1000);">
-            🖨️ Print Receipt
-          </button>
           <div class="receipt-container">
             ${printRef.current.innerHTML}
           </div>
@@ -102,24 +99,6 @@ const ReceiptPrint = ({ sale }) => {
 
   return (
     <div>
-      {/* Print Button */}
-      <div className="no-print" style={{ marginBottom: '20px', textAlign: 'center' }}>
-        <button
-          onClick={handlePrint}
-          style={{
-            padding: '10px 20px',
-            backgroundColor: '#4CAF50',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '16px'
-          }}
-        >
-          🖨️ Print Receipt
-        </button>
-      </div>
-
       {/* Receipt Content - Only this prints */}
       <div ref={printRef} className="receipt-container">
         <div style={{
